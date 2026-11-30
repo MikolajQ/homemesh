@@ -6,6 +6,8 @@
            which serves SFTP and group syncing only; that stops casual use,
            not a determined one: whoever can write to ~ can still plant a
            command in ~/.bashrc or autostart.
+"screen"   (on by default, in both modes) lets the paired computers look at
+           this screen (screen.py); a notification says who is looking.
 "folders"  Only chosen folders, each read-write or read-only. The keys of
            paired computers then go through `homemesh gate`, which serves
            SFTP from a bubblewrap sandbox holding just those folders, placed
@@ -35,7 +37,7 @@ REFUSED = 126
 
 
 def default():
-    return {"mode": "home", "folders": [], "shell": True}
+    return {"mode": "home", "folders": [], "shell": True, "screen": True}
 
 
 def current(st):
@@ -45,7 +47,8 @@ def current(st):
     folders = [{"path": f["path"], "readonly": bool(f.get("readonly"))}
                for f in share.get("folders", [])
                if isinstance(f, dict) and isinstance(f.get("path"), str) and f["path"].startswith("/")]
-    return {"mode": share["mode"], "folders": folders, "shell": share.get("shell", True) is not False}
+    return {"mode": share["mode"], "folders": folders, "shell": share.get("shell", True) is not False,
+            "screen": share.get("screen", True) is not False}
 
 
 def allows_commands(share):
@@ -148,11 +151,19 @@ def is_sftp(command):
 
 def gate():
     """Run by sshd for a paired computer's key when commands are off: only
-    some folders are shared, or the whole home folder without the terminal."""
+    some folders are shared, or the whole home folder without the terminal.
+    Messages and the screen go through, as they run nothing that the other
+    computer chooses (the screen asks its own setting)."""
     original = os.environ.get("SSH_ORIGINAL_COMMAND", "").strip()
     if original == "homemesh sync-serve":
         from . import sync
         return sync.serve()
+    if original == "homemesh message-serve":
+        from . import message
+        return message.serve()
+    if original == "homemesh screen-serve":
+        from . import screen
+        return screen.serve()
     if is_sftp(original):
         share = current(state.load())
         server = sftp_server()

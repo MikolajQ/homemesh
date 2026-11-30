@@ -77,6 +77,19 @@ class FolderModeTest(HomeTestCase):
         self.assertNotIn("shell", state.validate_card(card("b", "beta", 10)))
         self.assertNotIn("shell", state.validate_card(dict(card("b", "beta", 10), shell="yes")))
 
+    def test_the_screen_is_shown_by_default_and_the_card_says_so(self):
+        self.assertIs(share.current(state.new_state())["screen"], True)
+        self.assertIs(share.current({"share": {"mode": "folders", "folders": []}})["screen"], True)
+        with state.transaction() as st:
+            first = state.own_card(st)
+            st["share"] = dict(share.default(), screen=False)
+            second = state.own_card(st)
+        self.assertIs(first["screen"], True)
+        self.assertIs(second["screen"], False)
+        self.assertGreater(second["updated"], first["updated"])
+        self.assertIs(state.validate_card(dict(card("b", "beta", 10), screen=False))["screen"], False)
+        self.assertNotIn("screen", state.validate_card(dict(card("b", "beta", 10), screen="no")))
+
     def test_login_setting_controls_autostart(self):
         with state.transaction() as st:
             state.merge(st, [card("b", "beta", 10)], {}, via="direct")
@@ -100,6 +113,14 @@ class FolderModeTest(HomeTestCase):
             done = subprocess.run([sys.executable, "-m", "homemesh", "gate"], env=env, input="{}",
                                   capture_output=True, text=True, timeout=30)
             self.assertIn("HOMEMESH-SYNC ", done.stdout, mode)
+            # Messages and the screen go through; no desktop here (HOMEMESH_DESKTOP_RUNTIME).
+            env["HOMEMESH_DESKTOP_RUNTIME"] = "/nonexistent"
+            for serve, request, mark in (("message-serve", '{"text": "a", "seconds": 5}', "HOMEMESH-MESSAGE "),
+                                         ("screen-serve", "{}", "HOMEMESH-SCREEN ")):
+                env["SSH_ORIGINAL_COMMAND"] = f"homemesh {serve}"
+                done = subprocess.run([sys.executable, "-m", "homemesh", "gate"], env=env, input=request + "\n",
+                                      capture_output=True, text=True, timeout=30)
+                self.assertIn(mark + '{"error": "no-desktop"}', done.stdout, (mode, serve, done.stderr))
 
 
 @unittest.skipUnless(shutil.which("bwrap") and shutil.which("sftp") and share.sftp_server(),

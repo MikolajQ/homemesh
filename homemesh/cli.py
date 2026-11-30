@@ -7,12 +7,13 @@ import sys
 import threading
 import time
 
-from . import (APP_NAME, PORT, __version__, breaks, paths, proto, render, share, state, sync, system,
-               tailscale, vpn, watch)
+from . import (APP_NAME, PORT, __version__, breaks, message, paths, proto, render, screen, share, state, sync,
+               system, tailscale, vpn, watch)
 from .discovery import Discovery
 from .i18n import _
 from .pairing import Session
 from .proto import PairingError
+from .util import hostname
 
 
 def has_display():
@@ -66,6 +67,7 @@ def cmd_status(args):
           else _(".local names: not working. Fix: homemesh enable"))
     print(_("Shared: {what}").format(what=share.summary(share.current(st))))
     warn_commands(share.current(st))
+    print(screen_line(share.current(st)))
     tunnels = vpn.addresses()  # the card also has those that are down at the moment
     print(_("Away from home: through {vpn}").format(vpn=vpn.describe(tunnels)) if tunnels
           else _("Away from home: not reachable. Set up Tailscale: homemesh away"))
@@ -124,6 +126,8 @@ def cmd_away(args):
         print_steps(result)
         return result
 
+    if args.state == "off" and args.uninstall:
+        return away_uninstall(run_helper, args.yes)
     if args.state == "off":
         return away_off(run_helper)
     tunnels = vpn.addresses()
@@ -171,6 +175,23 @@ def away_off(run_helper):
     tunnels = vpn.addresses()
     print(_("Away from home: still through {vpn}, which HomeMesh does not turn off").format(
         vpn=vpn.describe(tunnels)) if tunnels else _("Away from home: off. Turn on: homemesh away"))
+    if state.load()["peers"]:
+        sync.sync_all()  # the group forgets this computer's VPN address
+    return 0
+
+
+def away_uninstall(run_helper, yes=False):
+    print(_("Uninstalling Tailscale logs this computer out of your Tailscale account and removes: {what}.")
+          .format(what=tailscale.installed_how()))
+    if not yes and not (sys.stdin.isatty() and ask_yes(_("Uninstall Tailscale? [y/N] "))):
+        return 1
+    error = tailscale.uninstall(run_helper)
+    if error:
+        print(f"✗ {error}")
+        return 1
+    with state.transaction() as st:
+        state.forget_vpn(st)
+    print(_("Tailscale is uninstalled."))
     if state.load()["peers"]:
         sync.sync_all()  # the group forgets this computer's VPN address
     return 0
@@ -395,6 +416,56 @@ def warn_commands(shared):
                 "Turn off: homemesh share terminal off"))
 
 
+def screen_line(shared):
+    return _("Screen: paired computers can look at it (a notification says who)") if shared["screen"] \
+        else _("Screen: not shown to other computers (turn on: homemesh share screen on)")
+
+
+def peer_by_name(st, name):
+    pid, peer = state.find_peer(st, name)
+    if not peer:
+        print(_("No paired computer called {name}.").format(name=name))
+    return pid, peer
+
+
+def cmd_message(args):
+    st = state.load()
+    pid, peer = peer_by_name(st, args.name)
+    if not peer:
+        return 1
+    text = " ".join(args.text).replace("\\n", "\n") if args.text else sys.stdin.read()
+    try:
+        text, seconds = message.check(text, args.seconds)
+    except ValueError:
+        print(_("A message needs 1 to {limit} characters and 0 to {most} seconds (0: until closed).")
+              .format(limit=message.LIMIT, most=message.MAX_SECONDS))
+        return 1
+    ok, info = message.send(render.aliases(st)[pid], peer, text, seconds,
+                            None if args.anonymous else hostname())
+    if not ok:
+        print(f"✗ {info}")
+        return 1
+    print(_("Shown on {name}; the screen is locked, so it waits there to be seen.").format(name=peer["name"])
+          if info else _("Shown on {name}.").format(name=peer["name"]))
+    return 0
+
+
+def cmd_screen(args):
+    st = state.load()
+    pid, peer = peer_by_name(st, args.name)
+    if not peer:
+        return 1
+    target = args.output or f"{peer['name']}-{time.strftime('%Y%m%d-%H%M%S')}.jpg"
+    jpeg, error = screen.snapshot(render.aliases(st)[pid], peer, hostname())
+    if error or not jpeg:
+        print(f"✗ {error or _('No picture.')}")
+        return 1
+    with open(target, "wb") as f:
+        f.write(jpeg)
+    print(_("Saved the screen of {name} in {path}.").format(name=peer["name"], path=target))
+    return 0
+
+
 def save_share(new, stop_sessions=True):
     with state.transaction() as st:
         st["share"] = new
@@ -417,6 +488,16 @@ def cmd_share(args):
         return 0
     if args.action == "home":
         save_share(dict(now, mode="home"))
+        return 0
+    if args.action == "screen":
+        if args.path not in ("on", "off"):
+            print(_("Say on or off: homemesh share screen on|off"))
+            return 1
+        with state.transaction() as st:
+            st["share"] = dict(share.current(st), screen=args.path == "on")
+        print(screen_line(share.current(state.load())))
+        if state.load()["peers"]:
+            sync.sync_all()  # the others grey out "Show screen…", or not
         return 0
     if args.action == "terminal":
         if args.path not in ("on", "off"):
@@ -491,18 +572,33 @@ def build_parser():
     away = sub.add_parser("away", help=_("reach the computers away from home: sets up Tailscale "
                                          "(asks for the administrator password)"))
     away.add_argument("state", nargs="?", choices=("on", "off"), help=_("off: turns Tailscale off"))
+    away.add_argument("--uninstall", action="store_true",
+                      help=_("with off: log out of Tailscale and remove it (asks for the administrator password)"))
+    away.add_argument("--yes", action="store_true", help=_("do not ask first"))
     away.set_defaults(func=cmd_away)
     rename = sub.add_parser("rename", help=_("rename this computer on the network"))
     rename.add_argument("name")
     rename.set_defaults(func=cmd_rename)
     shared = sub.add_parser("share", help=_("what other computers see: the whole home folder or "
                                             "chosen folders"))
-    shared.add_argument("action", nargs="?", choices=("home", "add", "remove", "terminal"),
+    shared.add_argument("action", nargs="?", choices=("home", "add", "remove", "terminal", "screen"),
                         help=_("home: the whole home folder; add/remove: chosen folders; "
-                               "terminal on/off: whether paired computers may run commands"))
-    shared.add_argument("path", nargs="?", help=_("a folder, or on/off after terminal"))
+                               "terminal on/off: whether paired computers may run commands; "
+                               "screen on/off: whether they may look at this screen"))
+    shared.add_argument("path", nargs="?", help=_("a folder, or on/off after terminal and screen"))
     shared.add_argument("--readonly", action="store_true", help=_("read-only folder"))
     shared.set_defaults(func=cmd_share)
+    note = sub.add_parser("message", help=_("show a message across the screen of a paired computer"))
+    note.add_argument("name", help=_("the computer"))
+    note.add_argument("text", nargs="*", help=_("the message (or from standard input); \\n starts a new line"))
+    note.add_argument("--seconds", type=int, default=message.DEFAULT_SECONDS,
+                      help=_("how long it stays; 0: until someone closes it"))
+    note.add_argument("--anonymous", action="store_true", help=_("without “from {name}”").format(name=hostname()))
+    note.set_defaults(func=cmd_message)
+    look = sub.add_parser("screen", help=_("save a screenshot of a paired computer"))
+    look.add_argument("name", help=_("the computer"))
+    look.add_argument("-o", "--output", help=_("the file (JPEG); the default is NAME-DATE.jpg here"))
+    look.set_defaults(func=cmd_screen)
     autostart = sub.add_parser("autostart", help=_("syncing the group, connecting computers and marking "
                                                    "the ones that are off, from login on"))
     autostart.add_argument("state", nargs="?", choices=("on", "off"))
@@ -511,7 +607,8 @@ def build_parser():
     reset.add_argument("--yes", action="store_true")
     reset.set_defaults(func=cmd_reset)
     for hidden, func in (("login", cmd_login), ("watch", lambda a: watch.run()), ("sync-serve", lambda a: sync.serve()),
-                         ("gate", lambda a: share.gate()), ("apply", cmd_apply)):
+                         ("gate", lambda a: share.gate()), ("apply", cmd_apply),
+                         ("message-serve", lambda a: message.serve()), ("screen-serve", lambda a: screen.serve())):
         sub.add_parser(hidden).set_defaults(func=func)
     return parser
 
@@ -522,6 +619,9 @@ def main(argv=None):
     if window_args and has_display():
         from .gui import run
         return run(argv)
+    if argv[:1] == ["notice"]:  # the message window, started by message-serve
+        from .notice import run as notice
+        return notice(argv[1:])
     parser = build_parser()
     args = parser.parse_args(argv or ["status"])
     if not getattr(args, "func", None):

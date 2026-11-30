@@ -65,13 +65,50 @@ case "$1" in
           echo '{"BackendState": "NeedsLogin"}';;
 esac
 """
-# Installs the stand-in tailscale with a systemd unit, as Arch's package does.
+# Installs the stand-in tailscale with a systemd unit, as Arch's package does;
+# -R removes it (-R --print only tries, failing with PACMAN_TRIAL_ERROR).
 PACMAN = """#!/bin/sh
 echo "pacman $*" >> "$LOG"
+if [ "$1" = -R ]; then
+  if [ "$2" = --print ]; then
+    [ -z "$PACMAN_TRIAL_ERROR" ] && exit 0
+    echo "error: $PACMAN_TRIAL_ERROR" >&2; exit 1
+  fi
+  rm -f "$HOMEMESH_HELPER_ROOT/usr/bin/tailscale" "$HOMEMESH_HELPER_ROOT/usr/bin/tailscaled"
+  rm -f "$HOMEMESH_HELPER_ROOT/usr/lib/systemd/system/tailscaled.service"
+  exit 0
+fi
 mkdir -p "$HOMEMESH_HELPER_ROOT/usr/bin" "$HOMEMESH_HELPER_ROOT/usr/lib/systemd/system"
 cp "$FAKE_TAILSCALE" "$HOMEMESH_HELPER_ROOT/usr/bin/tailscale"
 cp "$FAKE_TAILSCALE" "$HOMEMESH_HELPER_ROOT/usr/bin/tailscaled"
 touch "$HOMEMESH_HELPER_ROOT/usr/lib/systemd/system/tailscaled.service"
+"""
+# apt-get and dnf: "install" brings tailscale only once Tailscale's own source is there.
+TAILSCALE_INSTALLER = """#!/bin/sh
+echo "$(basename "$0") $*" >> "$LOG"
+case "$1" in
+  install)
+    [ -e "$HOMEMESH_HELPER_ROOT/etc/apt/sources.list.d/tailscale.list" ] || \
+      [ -e "$HOMEMESH_HELPER_ROOT/etc/yum.repos.d/tailscale.repo" ] || [ -n "$DISTRO_HAS_TAILSCALE" ] || {
+        echo "E: Unable to locate package tailscale" >&2; exit 100; }
+    mkdir -p "$HOMEMESH_HELPER_ROOT/usr/bin" "$HOMEMESH_HELPER_ROOT/usr/lib/systemd/system"
+    cp "$FAKE_TAILSCALE" "$HOMEMESH_HELPER_ROOT/usr/bin/tailscale"
+    cp "$FAKE_TAILSCALE" "$HOMEMESH_HELPER_ROOT/usr/bin/tailscaled"
+    touch "$HOMEMESH_HELPER_ROOT/usr/lib/systemd/system/tailscaled.service";;
+esac
+exit 0
+"""
+APT_LIST = ("# Tailscale packages for debian bookworm\n"
+            "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] "
+            "https://pkgs.tailscale.com/stable/debian bookworm main\n")
+DNF_REPO = """[tailscale-stable]
+name=Tailscale stable
+baseurl={base}fedora/$basearch
+enabled=1
+type=rpm
+repo_gpgcheck=1
+gpgcheck=1
+gpgkey={base}fedora/repo.gpg
 """
 RC_SERVICE = """#!/bin/sh
 echo "rc-service $*" >> "$LOG"
@@ -436,8 +473,16 @@ class TailscaleTest(HelperCase):
         self.fake.chmod(0o755)
         self.user = pwd.getpwuid(os.getuid()).pw_name
         for name, script in (("pacman", PACMAN), ("rc-service", RC_SERVICE), ("rc-update", LOGGER),
-                             ("sv", SV), ("dinitctl", DINITCTL)):
+                             ("sv", SV), ("dinitctl", DINITCTL), ("apt-get", TAILSCALE_INSTALLER),
+                             ("dnf", TAILSCALE_INSTALLER)):
             self.tool(name, script)
+
+    def os_release(self, text):
+        (self.root / "etc/os-release").write_text(text)
+
+    def helper_state(self):
+        path = self.root / "var/lib/homemesh/state.json"
+        return json.loads(path.read_text()) if path.exists() else {}
 
     def installed(self):
         """Tailscale already there, as a package without any service definition."""
@@ -504,10 +549,13 @@ class TailscaleTest(HelperCase):
         self.assertIn("dinitctl enable tailscaled", self.calls())
         self.assertIn("dinitctl start tailscaled", self.calls())
 
-    def packages(self, checksum=None):
-        """A stand-in for pkgs.tailscale.com with one static build."""
+    def packages(self, checksum=None, files=None):
+        """A stand-in for pkgs.tailscale.com with one static build (and `files`)."""
         site = self.tmp / "pkgs"
         site.mkdir()
+        for path, data in (files or {}).items():
+            (site / path).parent.mkdir(parents=True, exist_ok=True)
+            (site / path).write_bytes(data if isinstance(data, bytes) else data.encode())
         name = "tailscale_1.2.3_amd64.tgz"
         data = io.BytesIO()
         with tarfile.open(fileobj=data, mode="w:gz") as tar:
@@ -545,6 +593,93 @@ class TailscaleTest(HelperCase):
         unit = (self.root / "etc/systemd/system/tailscaled.service").read_text()
         self.assertIn("ExecStart=/usr/local/bin/tailscaled --state=", unit)
         self.assertIn("systemctl daemon-reload", self.calls())
+        # Nothing else updates this build, so Tailscale updates it itself.
+        self.assertIn("tailscale set --auto-update", self.calls())
+        self.assertEqual(steps[-1]["step"], "updates")
+        self.assertEqual(self.helper_state()["tailscale"]["how"], "static")
+
+    def test_debian_gets_tailscales_own_source(self):
+        self.os_release('ID=debian\nVERSION_ID="12"\nVERSION_CODENAME=bookworm\n')
+        site = self.packages(files={"debian/bookworm.tailscale-keyring.list": APT_LIST,
+                                    "debian/bookworm.noarmor.gpg": b"KEY"})
+        code, steps = self.tailscale(HOMEMESH_HELPER_PM="apt-get", HOMEMESH_HELPER_TAILSCALE_URL=site)
+        self.assertEqual(code, 0, steps)
+        self.assertEqual([s["step"] for s in steps][:2], ["source", "install"])
+        listing = (self.root / "etc/apt/sources.list.d/tailscale.list").read_text()
+        self.assertTrue(listing.startswith("# Added by HomeMesh"))
+        self.assertIn("https://pkgs.tailscale.com/stable/debian bookworm main\n", listing)
+        self.assertEqual((self.root / "usr/share/keyrings/tailscale-archive-keyring.gpg").read_bytes(), b"KEY")
+        calls = self.calls()
+        self.assertLess(calls.index("apt-get update"), calls.index("apt-get install -y tailscale"))
+        self.assertIn("apt-get install -y tailscale tailscale-archive-keyring", calls)
+        self.assertNotIn("--auto-update", calls)  # updates come with the system's
+        record = self.helper_state()["tailscale"]
+        self.assertEqual((record["how"], record["manager"]), ("package", "apt-get"))
+
+    def test_mint_takes_the_ubuntu_source(self):
+        self.os_release("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\nVERSION_CODENAME=xia\nUBUNTU_CODENAME=noble\n")
+        site = self.packages(files={"ubuntu/noble.tailscale-keyring.list": APT_LIST.replace(
+            "debian bookworm", "ubuntu noble").replace("for debian", "for ubuntu"), "ubuntu/noble.noarmor.gpg": b"K"})
+        code, steps = self.tailscale(HOMEMESH_HELPER_PM="apt-get", HOMEMESH_HELPER_TAILSCALE_URL=site)
+        self.assertEqual(code, 0, steps)
+        self.assertIn("stable/ubuntu noble main", (self.root / "etc/apt/sources.list.d/tailscale.list").read_text())
+
+    def test_a_strange_source_is_not_written(self):
+        self.os_release("ID=fedora\nVERSION_ID=43\n")
+        site = self.packages(files={"fedora/tailscale.repo": DNF_REPO.format(base="http://example.com/")})
+        code, steps = self.tailscale(HOMEMESH_HELPER_PM="dnf", HOMEMESH_HELPER_TAILSCALE_URL=site,
+                                     DISTRO_HAS_TAILSCALE="1")
+        self.assertEqual(code, 0, steps)
+        self.assertFalse((self.root / "etc/yum.repos.d/tailscale.repo").exists())
+        self.assertEqual(steps[0]["msg"], "Installed Tailscale with dnf.")  # Fedora's own package
+
+    def test_fedora_gets_tailscales_own_source(self):
+        self.os_release("ID=fedora\nVERSION_ID=43\n")
+        site = self.packages(files={"fedora/tailscale.repo": DNF_REPO.format(base="https://pkgs.tailscale.com/stable/")})
+        code, steps = self.tailscale(HOMEMESH_HELPER_PM="dnf", HOMEMESH_HELPER_TAILSCALE_URL=site)
+        self.assertEqual(code, 0, steps)
+        repo = (self.root / "etc/yum.repos.d/tailscale.repo").read_text()
+        self.assertTrue(repo.startswith("# Added by HomeMesh"))
+        self.assertIn("gpgkey=https://pkgs.tailscale.com/stable/fedora/repo.gpg", repo)
+
+    def test_uninstall_a_package(self):
+        code, steps = self.tailscale(HOMEMESH_HELPER_PM="pacman")
+        (self.root / "var/lib/tailscale").mkdir(parents=True)
+        (self.root / "var/lib/tailscale/tailscaled.state").write_text("{}")
+        code, steps = self.run_helper("tailscale-remove", HOMEMESH_HELPER_PM="pacman")
+        self.assertEqual(code, 0, steps)
+        self.assertEqual(steps[-1]["msg"], "Tailscale is uninstalled.")
+        calls = self.calls()
+        for call in ("pacman -R --print tailscale", "tailscale logout", "systemctl stop tailscaled.service",
+                     "systemctl disable tailscaled.service", "pacman -R --noconfirm tailscale"):
+            self.assertIn(call, calls)
+        self.assertLess(calls.index("tailscale logout"), calls.index("pacman -R --noconfirm"))
+        self.assertFalse((self.root / "var/lib/tailscale").exists())
+        self.assertFalse((self.root / "usr/bin/tailscale").exists())
+        self.assertNotIn("tailscale", self.helper_state())
+
+    def test_uninstall_that_the_package_manager_refuses_changes_nothing(self):
+        self.tailscale(HOMEMESH_HELPER_PM="pacman")
+        before = self.calls()
+        code, steps = self.run_helper("tailscale-remove", HOMEMESH_HELPER_PM="pacman",
+                                      PACMAN_TRIAL_ERROR="removing tailscale breaks dependency required by trayscale")
+        self.assertEqual(code, 1)
+        self.assertEqual([(s["step"], s["ok"]) for s in steps], [("remove", False)])
+        self.assertIn("trayscale", steps[0]["msg"])
+        after = self.calls()[len(before):]
+        self.assertNotIn("logout", after)
+        self.assertNotIn("systemctl stop", after)
+        self.assertTrue((self.root / "usr/bin/tailscale").exists())
+
+    def test_uninstall_the_static_build_and_our_service(self):
+        self.tailscale(HOMEMESH_HELPER_PM="none", HOMEMESH_HELPER_TAILSCALE_URL=self.packages())
+        code, steps = self.run_helper("tailscale-remove")
+        self.assertEqual(code, 0, steps)
+        self.assertFalse((self.root / "usr/local/bin/tailscale").exists())
+        self.assertFalse((self.root / "usr/local/bin/tailscaled").exists())
+        self.assertFalse((self.root / "etc/systemd/system/tailscaled.service").exists())
+        self.assertNotIn("pacman", self.calls())
+        self.assertFalse((self.root / "var/lib/homemesh/state.json").exists())
 
     def test_static_build_with_wrong_checksum_is_refused(self):
         code, steps = self.tailscale(HOMEMESH_HELPER_TAILSCALE_URL=self.packages(checksum="0" * 64))

@@ -18,8 +18,8 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import (APP_ID, APP_NAME, __version__, breaks, paths, proto, render, share, state, sync, terminal,  # noqa: E402
-               system, tailscale, vpn, watch)
+from . import (APP_ID, APP_NAME, __version__, breaks, message, paths, proto, remote, render, screen,  # noqa: E402
+               share, state, sync, system, tailscale, terminal, vpn, watch)
 from .discovery import Discovery  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pairing import Session  # noqa: E402
@@ -527,6 +527,13 @@ class ShareDialog(Dialog):
             install.set_halign(Gtk.Align.START)
             install.set_margin_start(28)
             self.content(install)
+        self.screen_check = Gtk.CheckButton(label=_("Let other computers see this screen"),
+                                      active=current.get("screen", True))
+        screen_note = label(_("Paired computers can open a view of this screen, with or without "
+                              "the folders. While someone looks, a notification here says who."),
+                            "dim", "small", wrap=True)
+        screen_note.set_margin_start(28)
+        self.content(Gtk.Separator(), self.screen_check, screen_note)
         self.add_button(_("Cancel"), self.close)
         self.save = self.add_button(_("Save"), self._save, "suggested-action")
         # Not the other one: of the pair, GTK reports the one switched off first,
@@ -588,7 +595,7 @@ class ShareDialog(Dialog):
     def _save(self):
         self.close()
         self.callback({"mode": "folders" if self.chosen.get_active() else "home", "folders": self.folders,
-                       "shell": self.shell.get_active()})
+                       "shell": self.shell.get_active(), "screen": self.screen_check.get_active()})
 
 
 class PairDialog(Dialog):
@@ -687,6 +694,223 @@ class PairDialog(Dialog):
         self.present()
 
 
+def screen_needs(shown):
+    """(what to install, whether to ask the person) for other computers to see this screen."""
+    if not shown or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        return [], False
+    env = dict(os.environ)
+    things = screen.missing(env)
+    if things or screen.backend(env) != "portal":
+        return things, False
+    from . import screencast
+    return [], screencast.saved_token() is None
+
+
+def duration_text(seconds):
+    if not seconds:
+        return _("Until closed")
+    if seconds < 60:
+        return _("{n} s").format(n=seconds)
+    return _("{n} min").format(n=seconds // 60)
+
+
+class MessageDialog(Dialog):
+    """A message across the whole screen of a paired computer."""
+
+    def __init__(self, parent, pid, peer, alias):
+        super().__init__(parent, _("Message to {name}").format(name=peer["name"]), 460)
+        self.window, self.pid, self.peer, self.alias = parent, pid, peer, alias
+        remembered = parent.st.get("message") if isinstance(parent.st.get("message"), dict) else {}
+        self.text = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, top_margin=8,
+                                 bottom_margin=8, left_margin=8, right_margin=8)
+        self.text.get_buffer().connect("changed", lambda *_a: self._update())
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._key)
+        self.text.add_controller(keys)
+        scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=110)
+        scrolled.set_child(self.text)
+        scrolled.add_css_class("frame")
+        self.durations = list(message.SECONDS)
+        chosen = remembered.get("seconds", message.DEFAULT_SECONDS)
+        if chosen not in self.durations:
+            chosen = message.DEFAULT_SECONDS
+        self.duration = Gtk.DropDown.new_from_strings([duration_text(seconds) for seconds in self.durations])
+        self.duration.set_selected(self.durations.index(chosen))
+        self.sender = Gtk.CheckButton(label=_("Show who sends it: “from {name}”").format(name=hostname()),
+                                      active=remembered.get("sender", True))
+        self.status = label("", "dim", "small", wrap=True)
+        self.content(label(_("A message across the whole screen of {name}").format(name=peer["name"]), "big",
+                           wrap=True),
+                     scrolled, hbox(10, label(_("Disappears after")), self.duration), self.sender, self.status)
+        self.add_button(_("Cancel"), self.close)
+        self.send = self.add_button(_("Send"), self._send, "suggested-action")
+        self._update()
+        self.set_focus(self.text)
+
+    def _words(self):
+        buffer = self.text.get_buffer()
+        return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
+
+    def _update(self):
+        words = self._words()
+        self.send.set_sensitive(bool(words) and len(words) <= message.LIMIT)
+        if len(words) > message.LIMIT:
+            self.status.set_text(_("At most {limit} characters.").format(limit=message.LIMIT))
+
+    def _key(self, _controller, key, _code, modifiers):
+        if key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and modifiers & Gdk.ModifierType.CONTROL_MASK:
+            if self.send.get_sensitive():
+                self._send()
+            return True
+        return False
+
+    def _send(self):
+        words, seconds = self._words(), self.durations[self.duration.get_selected()]
+        with_sender = self.sender.get_active()
+        with state.transaction() as st:
+            st["message"] = {"seconds": seconds, "sender": with_sender}
+        self.window.st["message"] = {"seconds": seconds, "sender": with_sender}
+        self.send.set_sensitive(False)
+        self.status.set_text(_("Sending…"))
+
+        def work():
+            result = message.send(self.alias, self.peer, words, seconds, hostname() if with_sender else None)
+            idle(self._sent, *result)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _sent(self, ok, info):
+        if not ok:
+            self.status.set_text(info)
+            self._update()
+            return
+        name = self.peer["name"]
+        self.window.toast(_("Shown on {name}. Its screen is locked, so the message waits there to be "
+                            "seen.").format(name=name) if info else _("Shown on {name}.").format(name=name))
+        self.close()
+
+
+class ScreenWindow(Gtk.Window):
+    """A view of another computer's screen, picture by picture (screen.py)."""
+
+    def __init__(self, parent, pid, peer, alias):
+        super().__init__(title=_("Screen of {name}").format(name=peer["name"]), default_width=960,
+                         default_height=600)
+        self.parent, self.peer = parent, peer
+        self.jpeg = None
+        header = Gtk.HeaderBar()
+        self.save = Gtk.Button(icon_name="document-save-symbolic", tooltip_text=_("Save this picture…"),
+                               sensitive=False)
+        self.save.connect("clicked", lambda *_a: self._ask_file())
+        header.pack_start(self.save)
+        self.set_titlebar(header)
+        self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True, hexpand=True,
+                                   vexpand=True)
+        self.status = label("", "dim", "small", ellipsize=True)
+        self.status.set_margin_start(10)
+        self.status.set_margin_top(4)
+        self.status.set_margin_bottom(4)
+        spinner = Gtk.Spinner(spinning=True)
+        waiting = vbox(12, spinner, label(_("Connecting to {name}…").format(name=peer["name"]), "dim",
+                                          xalign=0.5), margin=24)
+        waiting.set_valign(Gtk.Align.CENTER)
+        self.problem = label("", wrap=True, xalign=0.5, chars=60)
+        problem_box = vbox(12, Gtk.Image(icon_name="dialog-warning-symbolic", pixel_size=48), self.problem,
+                           margin=24)
+        problem_box.set_valign(Gtk.Align.CENTER)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
+        self.stack.add_named(waiting, "waiting")
+        self.stack.add_named(self.picture, "picture")
+        self.stack.add_named(problem_box, "problem")
+        self.stack.add_css_class("screen")
+        self.set_child(vbox(0, self.stack, self.status))
+        self.room = 960
+        self.viewer = screen.Viewer(alias, peer, hostname(), lambda jpeg, info: idle(self._show, jpeg, info),
+                                    lambda error: idle(self._ended, error), lambda: self.room)
+        self.connect("close-request", self._closing)
+        threading.Thread(target=self.viewer.run, daemon=True).start()
+
+    def _closing(self, *_args):
+        threading.Thread(target=self.viewer.stop, daemon=True).start()
+        return False
+
+    def _show(self, jpeg, info):
+        try:
+            texture = Gdk.Texture.new_from_bytes(GLib.Bytes.new(jpeg))
+        except GLib.Error:
+            return
+        self.jpeg = jpeg
+        self.picture.set_paintable(texture)
+        self.stack.set_visible_child_name("picture")
+        self.save.set_sensitive(True)
+        self.room = max(320, self.picture.get_width() * self.get_scale_factor())
+        width, height = info["screen"]
+        self.status.set_text(_("Changed at {time} · {width}×{height}, sent at {percent}% · {size} KB · "
+                               "every {seconds} s").format(
+            time=time.strftime("%H:%M:%S"), width=width, height=height,
+            percent=round(100 * info["width"] / width) if width else 100, size=max(1, info["size"] // 1024),
+            seconds=f"{info['interval']:.1f}".rstrip("0").rstrip(".")))
+
+    def _ended(self, error):
+        if error is None:
+            return  # closed here
+        self.problem.set_text(error)
+        self.stack.set_visible_child_name("problem")
+        self.status.set_text("")
+
+    def _ask_file(self):
+        dialog = Gtk.FileDialog(title=_("Save the picture"), modal=True,
+                                initial_name=f"{self.peer['name']}-{time.strftime('%Y%m%d-%H%M%S')}.jpg")
+        dialog.save(self, None, self._file_chosen)
+
+    def _file_chosen(self, dialog, result):
+        try:
+            target = dialog.save_finish(result)
+        except GLib.Error:
+            return
+        if target and target.get_path() and self.jpeg:
+            with open(target.get_path(), "wb") as f:
+                f.write(self.jpeg)
+
+
+class AwayOffDialog(Dialog):
+    """Turning access from away off: Tailscale off, or gone altogether."""
+
+    def __init__(self, parent):
+        super().__init__(parent, _("Turn access from away off?"), 480)
+        self.window = parent
+        self.done = False
+        self.content(label(_("Turn access from away off?"), "big", wrap=True),
+                     label(_("Turn off: Tailscale stays installed and logged in, but off, also after a "
+                             "restart. Turning it back on here takes a moment and no password."),
+                           wrap=True),
+                     label(_("Uninstall: HomeMesh logs this computer out of Tailscale and removes "
+                             "Tailscale with its service and settings. Using it again means setting it up "
+                             "anew, with logging in."), "dim", wrap=True))
+        self.add_button(_("Cancel"), self.close)
+        self.add_button(_("Uninstall…"), self._uninstall, "destructive-action")
+        self.set_focus(self.add_button(_("Turn off"), self._off, "suggested-action"))
+        self.connect("close-request", self._closing)
+
+    def _off(self):
+        self.done = True
+        self.close()
+        self.window.away_off()
+
+    def _uninstall(self):
+        self.done = True
+        self.close()
+        what = tailscale.installed_how()
+        confirm(self.window, _("Uninstall Tailscale?"),
+                _("This computer leaves your Tailscale account and these go: {what}. Asks for the "
+                  "administrator password.").format(what=what),
+                _("Uninstall"), self.window.away_uninstall, cancelled=self.window.update_this)
+
+    def _closing(self, *_args):
+        if not self.done:
+            self.window.update_this()  # the switch goes back
+        return False
+
+
 class SessionUI:
     """Passes a pairing session's reports from its thread to the window."""
 
@@ -724,27 +948,50 @@ class PeerRow(Gtk.ListBoxRow):
         self.window, self.pid, self.peer, self.alias, self.via = window, pid, peer, alias, via
         self.dot = label("●", xalign=0.5)
         self.title = label(peer["name"], "heading", ellipsize=True)
+        self.title.set_hexpand(True)
+        self.title.set_width_chars(min(len(peer["name"]), 24))  # the name before the checkbox's text
+        # A setting, so in sight rather than in the menu of things to do.
+        # Its text gives way before the name does (GTK fills the smaller want first).
+        self.automount = Gtk.CheckButton(child=label(_("Connect at login"), ellipsize=True),
+                                         active=peer.get("automount", False), valign=Gtk.Align.CENTER,
+                                         tooltip_text=_("Connect at login"))
+        self.automount.add_css_class("small")
+        self.automount.connect("toggled", lambda check: window.set_automount(pid, check.get_active()))
         self.subtitle = label("", "dim", "small", ellipsize=True)
-        texts = vbox(2, self.title, self.subtitle)
+        texts = vbox(2, hbox(8, self.title, self.automount), self.subtitle)
         texts.set_hexpand(True)
         self.open_button = open_button = button(_("Open"), lambda: window.open_peer(pid))
-        self.shell_button = shell_button = button(_("Terminal"), lambda: window.open_terminal(pid))
-        shell_button.set_tooltip_text(_("A command line on {name}").format(name=peer["name"]))
+        # An icon: with the checkbox beside the name, a word here would squeeze the name.
+        self.shell_button = shell_button = Gtk.Button(icon_name="utilities-terminal-symbolic",
+                                                      valign=Gtk.Align.CENTER)
+        shell_button.connect("clicked", lambda *_a: window.open_terminal(pid))
+        shell_button.set_tooltip_text(_("Terminal") + ": " + _("A command line on {name}").format(name=peer["name"]))
         shell_button.set_visible(terminal.offered(peer))
 
         menu = Gtk.MenuButton(icon_name="view-more-symbolic", valign=Gtk.Align.CENTER,
                               tooltip_text=_("More"))
         menu.add_css_class("flat")
         popover = Gtk.Popover()
-        automount = Gtk.CheckButton(label=_("Connect at login"), active=peer.get("automount", False))
-        automount.connect("toggled", lambda check: window.set_automount(pid, check.get_active()))
-        remove = Gtk.Button(label=_("Remove from the group…"))
-        remove.add_css_class("flat")
-        remove.connect("clicked", lambda *_a: (popover.popdown(), window.ask_remove(pid)))
-        popover.set_child(vbox(4, automount, remove, margin=6))
+
+        def item(text, callback):
+            widget = Gtk.Button(child=label(text))
+            widget.add_css_class("flat")
+            widget.add_css_class("menu-item")
+            widget.connect("clicked", lambda *_a: (popover.popdown(), callback()))
+            return widget
+        self.message_item = item(_("Send a message…"), lambda: window.ask_message(pid))
+        self.screen_item = item(_("Show the screen…"), lambda: window.show_screen(pid))
+        remove = item(_("Remove from the group…"), lambda: window.ask_remove(pid))
+        popover.set_child(vbox(2, self.message_item, self.screen_item, Gtk.Separator(), remove, margin=4))
         menu.set_popover(popover)
         self.set_child(hbox(12, self.dot, texts, shell_button, open_button, menu))
+        self.set_login(window.st.get("login", True))
         self.set_online("checking")
+
+    def set_login(self, on):
+        """The checkbox does something only while “At login” is on."""
+        self.automount.set_sensitive(on)
+        self.automount.set_tooltip_text(None if on else _("Turn on “At login” above first."))
 
     def set_online(self, how):
         """how: "checking", "lan" (or True), "vpn", or None when out of reach."""
@@ -754,6 +1001,19 @@ class PeerRow(Gtk.ListBoxRow):
         self.dot.add_css_class("dot-on" if reachable else "dot-off")
         self.shell_button.set_sensitive(reachable)
         self.open_button.set_sensitive(reachable)
+        name = self.peer["name"]
+        if not remote.supported(self.peer):
+            why = remote.older_text(self.peer)
+        elif not reachable:
+            why = _("{name} is not reachable now.").format(name=name)
+        else:
+            why = None
+        self.message_item.set_sensitive(why is None)
+        self.message_item.set_tooltip_text(why)
+        if why is None and not self.peer.get("screen"):
+            why = _("{name} does not show its screen to other computers.").format(name=name)
+        self.screen_item.set_sensitive(why is None)
+        self.screen_item.set_tooltip_text(why)
         if how == "checking":
             status = _("checking…")
         elif how and breaks.breaking(self.peer):
@@ -802,6 +1062,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self.helper_busy = self.installing = False
         self.tunnels = []
         self.away_busy = False
+        self.screens = {}  # open views of other screens, by computer
+        self.screen_missing, self.screen_grant, self.granting = [], False, False
 
         header = Gtk.HeaderBar()
         menu = Gio.Menu()
@@ -998,7 +1260,9 @@ class MainWindow(Gtk.ApplicationWindow):
             text = _("Sharing is on. Other computers see it as {name}.local.").format(name=name)
         self.this_text.set_text(text)
         shared = share.current(self.st)
-        self.share_text.set_text(share.summary(shared))
+        self.share_text.set_text(share.summary(shared) + "\n" + (
+            _("Paired computers can look at this screen; a notification here says who.") if shared["screen"]
+            else _("Paired computers cannot look at this screen.")))
         self.shell_warning.set_visible(share.allows_commands(shared))
         tunnels = self.tunnels
         if self.away_busy:
@@ -1079,6 +1343,17 @@ class MainWindow(Gtk.ApplicationWindow):
                  _("Missing: {packages}. HomeMesh can install it. You will be asked for the administrator "
                    "password.").format(packages="gvfs"),
                  _("Install missing packages"), self.install_gvfs)
+        elif self.screen_missing and share.current(self.st)["screen"]:
+            hint("problem", "video-display-symbolic", _("Other computers cannot look at this screen yet"),
+                 _("Missing: {packages}. HomeMesh can install it. You will be asked for the administrator "
+                   "password. Or turn the screen off under “What other computers see”.").format(
+                     packages=system.thing_names(self.screen_missing)),
+                 _("Install missing packages"), self.install_screen)
+        elif self.screen_grant and share.current(self.st)["screen"]:
+            hint("step", "video-display-symbolic", _("Let other computers see this screen"),
+                 _("This desktop asks once: choose the screen and allow it, with “Remember” on. While "
+                   "someone looks, a notification here says who."),
+                 None if self.granting else _("Allow…"), self.grant_screen)
         elif any(e["ready"] for e in waiting):
             hint("step", "list-add-symbolic", _("Another computer is nearby"),
                  _("Click “Connect” to add {name} to the group.").format(name=waiting[0]["name"]))
@@ -1106,16 +1381,20 @@ class MainWindow(Gtk.ApplicationWindow):
     # ------------------------------------------------------------- checks
 
     def check_system(self):
+        shown = share.current(self.st)["screen"]
+
         def work():
             mdns = system.mdns()
             info = (system.sharing_configured(), system.sshd_running(), mdns, vpn.addresses(),
-                    system.missing(mdns[0]))
+                    system.missing(mdns[0]), *screen_needs(shown))
+            tailscale.keep_updated()
             idle(self._system_checked, *info)
         threading.Thread(target=work, daemon=True).start()
 
-    def _system_checked(self, configured, running, mdns, tunnels, missing):
+    def _system_checked(self, configured, running, mdns, tunnels, missing, screen_missing, screen_grant):
         self.configured, self.running, self.tunnels = configured, running, tunnels
         self.missing = missing
+        self.screen_missing, self.screen_grant = screen_missing, screen_grant
         self.mdns_ok, self.mdns_how = mdns
         self.update_this()
         self.refresh_nearby()
@@ -1186,10 +1465,42 @@ class MainWindow(Gtk.ApplicationWindow):
         return True  # the switch follows the real state once the helper is done
 
     def enable(self):
-        self.run_helper(["enable"], _("Sharing is on."))
+        self.run_helper(["enable"], _("Sharing is on."), self._after_enable)
 
     def install_and_enable(self):
-        self.run_helper(["enable", "--install"], _("Sharing is on."))
+        self.run_helper(["enable", "--install"], _("Sharing is on."), self._after_enable)
+
+    def _after_enable(self):
+        """Setting up is when the person is at this screen: the one moment to ask."""
+        if self.screen_grant and share.current(self.st)["screen"]:
+            self.grant_screen()
+
+    def install_screen(self):
+        self.run_helper(["install", *self.screen_missing], _("Installed."))
+
+    def grant_screen(self):
+        if self.granting:
+            return
+        self.granting = True
+        self.update_hint()
+
+        def work():
+            from . import screencast
+            idle(self._granted, screencast.grant())
+        threading.Thread(target=work, daemon=True).start()
+
+    def _granted(self, problem):
+        self.granting = False
+        if problem is None:
+            self.screen_grant = False
+            self.toast(_("Other computers can now look at this screen."))
+        elif problem == "cancelled":
+            self.toast(_("Not allowed. Other computers cannot look at this screen."))
+        elif problem == "forgotten":
+            self.toast(_("Allowed only this once: turn on “Remember” in that window. Try again."))
+        else:
+            self.toast(_("Could not ask: {error}").format(error=problem))
+        self.update_hint()
 
     def install_gvfs(self):
         def then():
@@ -1205,6 +1516,8 @@ class MainWindow(Gtk.ApplicationWindow):
         self.st["login"] = wanted
         watch.start(self.st) if wanted else watch.stop()
         switch.set_state(wanted)
+        for row in self.peer_rows.values():
+            row.set_login(wanted)
         return True
 
     def show_away(self):
@@ -1224,10 +1537,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 idle(lambda: AwayDialog(self, [], again).present())
             threading.Thread(target=work, daemon=True).start()
         else:
-            confirm(self, _("Turn access from away off?"),
-                    _("HomeMesh turns Tailscale off on this computer, so paired computers reach it only on the "
-                      "local network. Turn it back on here at any time, without logging in again."),
-                    _("Turn off"), self.away_off, cancelled=self.update_this)
+            AwayOffDialog(self).present()
         return True  # the switch follows the real state once that is done
 
     def away_off(self):
@@ -1242,11 +1552,23 @@ class MainWindow(Gtk.ApplicationWindow):
             idle(self._away_off_done, error)
         threading.Thread(target=work, daemon=True).start()
 
-    def _away_off_done(self, error):
+    def _away_off_done(self, error, text=None):
         self.away_busy = False
-        self.toast(error or _("Access from away is off."))
+        self.toast(error or text or _("Access from away is off."))
         self.update_this()
         self.away_changed()
+
+    def away_uninstall(self):
+        self.away_busy = True
+        self.update_this()
+
+        def work():
+            error = tailscale.uninstall(system.run_helper)
+            if error is None:
+                with state.transaction() as st:
+                    state.forget_vpn(st)
+            idle(self._away_off_done, error, _("Tailscale is uninstalled."))
+        threading.Thread(target=work, daemon=True).start()
 
     def ask_share(self):
         ShareDialog(self, share.current(self.st), self.save_share).present()
@@ -1254,6 +1576,7 @@ class MainWindow(Gtk.ApplicationWindow):
     def save_share(self, new):
         with state.transaction() as st:
             commands = share.allows_commands(share.current(st))
+            shown = share.current(st)["screen"]
             st["share"] = new
             render.apply(st)
         self.refresh_state()
@@ -1262,8 +1585,9 @@ class MainWindow(Gtk.ApplicationWindow):
             self.toast(_("Saved. Other computers have to open this computer again."))
         else:
             self.toast(_("Saved."))
-        if share.allows_commands(share.current(self.st)) != commands:
-            self.sync_now(quiet=True)  # the others show or hide their Terminal button
+        if share.allows_commands(share.current(self.st)) != commands or shown != new.get("screen", True):
+            self.sync_now(quiet=True)  # the others show their Terminal button and “Show the screen…” or not
+        self.check_system()
 
     def commands_off(self):
         self.save_share(dict(share.current(self.st), shell=False))
@@ -1352,6 +1676,22 @@ class MainWindow(Gtk.ApplicationWindow):
             idle(self.refresh_state)
             idle(self.check_online)
             idle(lambda: watch.start(self.st))
+
+    def ask_message(self, pid):
+        peer = self.st["peers"].get(pid)
+        if peer:
+            MessageDialog(self, pid, peer, render.aliases(self.st)[pid]).present()
+
+    def show_screen(self, pid):
+        peer = self.st["peers"].get(pid)
+        if not peer:
+            return
+        window = self.screens.get(pid)
+        if window is not None and window.get_visible():
+            window.present()
+            return
+        window = self.screens[pid] = ScreenWindow(self, pid, peer, render.aliases(self.st)[pid])
+        window.present()
 
     def open_terminal(self, pid):
         peer = self.st["peers"].get(pid)
@@ -1477,7 +1817,7 @@ class MainWindow(Gtk.ApplicationWindow):
             pid = str(number + 1) * 32
             peers[pid] = {"id": pid, "name": name, "user": user, "home": f"/home/{user}", "userkey": key,
                           "hostkey": key, "port": 22, "updated": now, "via": via, "added": now,
-                          "shell": True}
+                          "shell": True, "screen": True, "version": __version__, "automount": online}
             self.online[pid] = "lan" if online else None
         self.st = state.new_state()
         self.st["peers"] = peers

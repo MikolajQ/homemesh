@@ -7,21 +7,29 @@
                                      --install: installs the packages that are
                                      missing for that
     homemesh-helper disable          undo all of that (once no user needs it)
-    homemesh-helper install THING... any of sshd, avahi, nss-mdns, gvfs, bubblewrap
+    homemesh-helper install THING... any of sshd, avahi, nss-mdns, gvfs, bubblewrap,
+                                     grim, spectacle, gstreamer-pipewire
     homemesh-helper set-hostname N   rename this computer
     homemesh-helper tailscale        Tailscale installed, started at boot and
                                      controllable by the calling user
+    homemesh-helper tailscale-remove log out, stop and remove Tailscale with its
+                                     service, package source and settings
 
 Run through pkexec (from the window) or sudo (from a terminal). Prints one
 JSON object per step for the caller to show. Works with systemd, OpenRC,
 runit, s6 and dinit; with ufw or firewalld; installs with pacman, apt, dnf,
-zypper, xbps or apk, or else Tailscale's own static build.
+zypper, xbps or apk, or else Tailscale's own static build. On Debian, Ubuntu,
+Fedora and RHEL it first adds Tailscale's signed package source, as
+Tailscale's own installer does: their archives have no Tailscale or an old
+one, and this way it comes with the system's updates. The static build
+updates itself (tailscale set --auto-update).
 
 Testing: as a normal user, HOMEMESH_HELPER_ROOT=/some/dir makes every path
 relative to that directory, HOMEMESH_HELPER_INIT picks the init system,
 HOMEMESH_HELPER_PM the package manager ("none" by default; "detect" finds it
 in the directory's os-release) and
-HOMEMESH_HELPER_TAILSCALE_URL where Tailscale's static builds come from.
+HOMEMESH_HELPER_TAILSCALE_URL where Tailscale's static builds and package
+sources come from.
 All are ignored when running as root.
 """
 
@@ -142,7 +150,7 @@ def load_state():
 
 
 def save_state(state):
-    if state.get("users"):
+    if state.get("users") or state.get("tailscale"):
         write(STATE, json.dumps(state, indent=1, sort_keys=True) + "\n", 0o600)
     else:
         remove(STATE)
@@ -336,8 +344,8 @@ DISTRIBUTIONS = {
     "suse": "zypper", "opensuse": "zypper",
     "void": "xbps-install", "alpine": "apk",
 }
-# What HomeMesh may install, and the package that brings it: the first name,
-# unless the package manager has another. Nothing else can be installed.
+# What HomeMesh may install, and the packages that bring it: the first name,
+# unless the package manager has others. Nothing else can be installed.
 PACKAGES = {
     "sshd": ("openssh", {"apt-get": "openssh-server", "dnf": "openssh-server"}),
     "avahi": ("avahi", {"apt-get": "avahi-daemon"}),
@@ -345,8 +353,37 @@ PACKAGES = {
     "gvfs": ("gvfs", {"apt-get": "gvfs-backends", "zypper": "gvfs-backends"}),
     "bubblewrap": ("bubblewrap", {}),
     "tailscale": ("tailscale", {}),
+    # Screenshots for other computers: wlroots compositors, KDE, GNOME (ScreenCast + GStreamer).
+    "grim": ("grim", {}),
+    "spectacle": ("spectacle", {"apt-get": "kde-spectacle"}),
+    "gstreamer-pipewire": (("gst-plugin-pipewire", "gst-plugins-base"), {
+        "apt-get": ("gstreamer1.0-pipewire", "gstreamer1.0-plugins-base", "gir1.2-gstreamer-1.0"),
+        "dnf": ("pipewire-gstreamer", "gstreamer1-plugins-base"),
+        "zypper": ("gstreamer-plugin-pipewire", "gstreamer-plugins-base", "typelib-1_0-Gst-1_0"),
+        "xbps-install": ("gstreamer1-pipewire", "gst-plugins-base1")}),
+}
+# Trying first, so that nothing is stopped or logged out when removing would fail
+# (another package needs Tailscale). apt and dnf would take such packages along.
+REMOVE_TRIALS = {
+    "pacman": ("pacman", "-R", "--print"),
+    "zypper": ("zypper", "--non-interactive", "remove", "--dry-run"),
+    "xbps-install": ("xbps-remove", "-n"),
+    "apk": ("apk", "del", "--simulate"),
+}
+REMOVE_COMMANDS = {
+    "pacman": ("pacman", "-R", "--noconfirm"),
+    "apt-get": ("apt-get", "purge", "-y"),
+    "dnf": ("dnf", "remove", "-y"),
+    "zypper": ("zypper", "--non-interactive", "remove"),
+    "xbps-install": ("xbps-remove", "-y"),
+    "apk": ("apk", "del"),
 }
 INSTALL_WAIT = 900
+
+
+def os_release():
+    return dict(re.findall(r"""(?m)^([A-Z_]+)=["']?([^"'\n]*)""",
+                           read("/etc/os-release") or read("/usr/lib/os-release")))
 
 
 def package_manager():
@@ -354,8 +391,7 @@ def package_manager():
     forced = os.environ.get("HOMEMESH_HELPER_PM", "none") if TEST else "detect"
     if forced != "detect":
         return forced if forced in PACKAGE_MANAGERS else None
-    release = dict(re.findall(r"""(?m)^(ID|ID_LIKE)=["']?([^"'\n]*)""",
-                              read("/etc/os-release") or read("/usr/lib/os-release")))
+    release = os_release()
     for name in [release.get("ID", ""), *release.get("ID_LIKE", "").split()]:
         manager = DISTRIBUTIONS.get(name) or DISTRIBUTIONS.get(name.split("-")[0])
         if manager and shutil.which(manager):
@@ -368,7 +404,9 @@ def package_names(manager, init, things):
     for thing in things:
         name, others = PACKAGES[thing]
         name = others.get(manager, name)
-        if name:
+        if isinstance(name, tuple):
+            names.extend(name)
+        elif name:
             names.append(name)
             if thing in ("sshd", "avahi") and manager == "pacman" and init.kind not in ("systemd", "unknown"):
                 names.append(f"{name}-{init.kind}")  # Artix has the service in a package of its own
@@ -771,13 +809,13 @@ smooth-recovery = true
 """
 
 
-def tool(name):
-    """Full path of a program (under ROOT when testing)."""
-    for directory in BIN_DIRS:
+def tool(name, local_only=False):
+    """Full path of a program (under ROOT when testing); local_only: in /usr/local/bin."""
+    for directory in ("/usr/local/bin",) if local_only else BIN_DIRS:
         path = P(f"{directory}/{name}")
         if os.path.isfile(path) and os.access(path, os.X_OK):
             return path
-    return None if TEST else shutil.which(name)
+    return None if TEST or local_only else shutil.which(name)
 
 
 def real_path(path):
@@ -826,29 +864,141 @@ def install_static_tailscale():
     return name.split("_")[1]
 
 
-def install_tailscale():
+SOURCE_MARK = "# Added by HomeMesh for Tailscale; removed when HomeMesh uninstalls Tailscale.\n"
+APT_KEYRING = "/usr/share/keyrings/tailscale-archive-keyring.gpg"
+APT_SOURCE = "/etc/apt/sources.list.d/tailscale.list"
+DNF_SOURCE = "/etc/yum.repos.d/tailscale.repo"
+REPO_KEYS = ("name", "baseurl", "enabled", "type", "repo_gpgcheck", "gpgcheck", "gpgkey")
+
+
+def tailscale_base():
+    return os.environ.get("HOMEMESH_HELPER_TAILSCALE_URL", TAILSCALE_PACKAGES) if TEST else TAILSCALE_PACKAGES
+
+
+def apt_source(release):
+    """(system, codename) of Tailscale's apt source for this one, as Tailscale's installer picks it."""
+    ident, like = release.get("ID", ""), release.get("ID_LIKE", "").split()
+    codename = release.get("VERSION_CODENAME", "")
+    ubuntu, debian = release.get("UBUNTU_CODENAME"), release.get("DEBIAN_CODENAME")
+    if ident in ("debian", "raspbian"):
+        found = (ident, codename)
+    elif ident == "ubuntu":
+        found = ("ubuntu", ubuntu or codename)
+    elif ubuntu:  # Mint, Pop!_OS, elementary, KDE neon, Zorin…
+        found = ("ubuntu", ubuntu)
+    elif debian:  # LMDE, SparkyLinux…
+        found = ("debian", debian)
+    elif "ubuntu" in like or "debian" in like:
+        found = ("ubuntu" if "ubuntu" in like else "debian", codename)
+    else:
+        return None
+    return found if re.match(r"[a-z]+\Z", found[1] or "") else None
+
+
+def dnf_source(release):
+    """Where Tailscale's .repo for this system is, below the package server."""
+    ident, like = release.get("ID", ""), release.get("ID_LIKE", "").split()
+    major = release.get("VERSION_ID", "").split(".")[0]
+    if ident in ("rhel", "centos", "ol") and major.isdigit():
+        return f"{'oracle' if ident == 'ol' else ident}/{major}/tailscale.repo"
+    if ident == "fedora" or "fedora" in like:
+        return "fedora/tailscale.repo"
+    return None
+
+
+def check_repo(text, base):
+    """A .repo file from Tailscale, exactly as expected: anything else is not written."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines or not re.match(r"\[[a-z-]+\]\Z", lines[0]):
+        raise ValueError("unexpected package source")
+    values = {}
+    for line in lines[1:]:
+        key, sep, value = line.partition("=")
+        if not sep or key not in REPO_KEYS or not value.isprintable():
+            raise ValueError("unexpected package source")
+        values[key] = value
+    if not all(values.get(key, "").startswith(base) for key in ("baseurl", "gpgkey")) or \
+            values.get("gpgcheck") != "1" or values.get("repo_gpgcheck") != "1":
+        raise ValueError("unexpected package source")
+
+
+def add_tailscale_source(manager, record):
+    """Tailscale's own signed package source, as its installer adds it. Debian's
+    and Ubuntu's archives have no Tailscale, Fedora's an old one; this way it
+    comes with the system's updates. Returns an error, or None."""
+    release, base = os_release(), tailscale_base()
+    try:
+        if manager == "apt-get":
+            found = apt_source(release)
+            if not found:
+                return "no Tailscale package source for this system"
+            system, codename = found
+            line = (f"deb [signed-by={APT_KEYRING}] https://pkgs.tailscale.com/stable/{system} "
+                    f"{codename} main")
+            listing = fetch(f"{base}{system}/{codename}.tailscale-keyring.list", 4096).decode()
+            if line not in listing.splitlines():
+                raise ValueError("unexpected package source")
+            key = fetch(f"{base}{system}/{codename}.noarmor.gpg", 64 << 10)
+            write(APT_KEYRING, key)
+            write(APT_SOURCE, SOURCE_MARK + line + "\n")
+            record["sources"] = [APT_SOURCE, APT_KEYRING]
+            run("apt-get", "update", env=dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C"),
+                timeout=INSTALL_WAIT)
+        elif manager == "dnf":
+            where = dnf_source(release)
+            if not where:
+                return "no Tailscale package source for this system"
+            text = fetch(base + where, 4096).decode()
+            check_repo(text, "https://pkgs.tailscale.com/stable/")
+            write(DNF_SOURCE, SOURCE_MARK + text)
+            record["sources"] = [DNF_SOURCE]
+        else:
+            return "no package source needed"
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        return str(error)
+    step("source", True, N_("Added Tailscale's package source: Tailscale gets updated with the system."))
+    return None
+
+
+def install_tailscale(record):
+    """record: how it was installed, for tailscale-remove."""
     if tool("tailscale") and tool("tailscaled"):
         step("install", True, N_("Tailscale is already installed."))
         return True
     problems = []
     manager = package_manager()
+    if manager in ("apt-get", "dnf"):
+        error = add_tailscale_source(manager, record)
+        if error and manager == "apt-get":
+            problems.append(f"pkgs.tailscale.com: {error}")
     if manager:
-        error = install_packages(manager, ["tailscale"])
+        names = ["tailscale", "tailscale-archive-keyring"] if record.get("sources") and manager == "apt-get" \
+            else ["tailscale"]
+        error = install_packages(manager, names)
         if not error and tool("tailscale") and tool("tailscaled"):
+            record.update(how="package", manager=manager, packages=names)
             step("install", True, N_("Installed Tailscale with {tool}."), tool=manager)
             return True
         problems.append(f"{manager}: {error}")
+        remove_sources(record)  # a source that brought nothing stays out of the way
     try:  # not in this distribution's repositories, or the package manager is busy
         version = install_static_tailscale()
     except (OSError, ValueError, KeyError, RuntimeError, tarfile.TarError) as error:
         problems.append(f"tailscale.com: {error}")
         step("install", False, N_("Could not install Tailscale: {error}"), error="; ".join(problems))
         return False
+    record.update(how="static", files=["/usr/local/bin/tailscale", "/usr/local/bin/tailscaled"])
     step("install", True, N_("Installed Tailscale {version} from tailscale.com."), version=version)
     return True
 
 
-def tailscale_service(init, daemon):
+def remove_sources(record):
+    for path in record.pop("sources", []):
+        if path == APT_KEYRING or read(path).startswith(SOURCE_MARK):
+            remove(path)
+
+
+def tailscale_service(init, daemon, record=None):
     """The name of tailscaled's service, written first if the package has none
     for this init system; None for an unknown init system."""
     for name in ("tailscaled", "tailscale"):  # Alpine calls it tailscale
@@ -856,6 +1006,8 @@ def tailscale_service(init, daemon):
             return name
     daemon = real_path(daemon)
     command = f"{daemon} {TAILSCALED_ARGS}"
+    if record is not None:
+        record["service"] = True  # written by HomeMesh: tailscale-remove takes it away
     if init.kind == "systemd":
         write("/etc/systemd/system/tailscaled.service", SYSTEMD_UNIT.format(command=command, daemon=daemon))
         run("systemctl", "daemon-reload")
@@ -887,13 +1039,13 @@ def tailscale_state(cli):
         return None
 
 
-def start_tailscale(init):
+def start_tailscale(init, record=None):
     if init.kind == "unknown":
         step("service", False, N_("Unknown init system. Turn on the tailscaled service by hand."))
         return False
     cli = tool("tailscale")
     try:
-        service = tailscale_service(init, tool("tailscaled"))
+        service = tailscale_service(init, tool("tailscaled"), record)
         if not init.enabled(service):
             init.enable(service)
         if not init.running(service):
@@ -1001,9 +1153,108 @@ def cmd_install(things):
     install(Init(), things)
 
 
+def auto_update():
+    """Tailscale's own build: nothing else updates it, so it updates itself, with
+    releases that it checks against Tailscale's signing key."""
+    done = run(tool("tailscale"), "set", "--auto-update", timeout=30)
+    if done.returncode == 0:
+        step("updates", True, N_("Tailscale will keep itself up to date (signed releases from tailscale.com)."))
+    else:
+        step("updates", False, N_("Could not turn on Tailscale's own updates: {error}"),
+             error=last_line(done.stderr) or done.returncode)
+
+
 def cmd_tailscale():
-    if install_tailscale() and start_tailscale(Init()):
+    state = load_state()
+    record = dict(state.get("tailscale") or {})
+    fresh = not (tool("tailscale") and tool("tailscaled"))
+    init = Init()
+    if install_tailscale(record) and start_tailscale(init, record):
         allow_operator()
+        if record.get("how") == "static" or (not fresh and tool("tailscale", local_only=True)):
+            auto_update()
+    if fresh and record.get("how"):
+        state["tailscale"] = record
+        save_state(state)
+
+
+def written_by_us(path):
+    return "Written by HomeMesh for Tailscale." in read(path)
+
+
+def remove_service(init, record):
+    """The service definitions that HomeMesh wrote (not the package's own)."""
+    removed = False
+    for path in ("/etc/systemd/system/tailscaled.service", "/etc/init.d/tailscaled", "/etc/dinit.d/tailscaled",
+                 "/etc/s6/sv/tailscaled/run"):
+        if written_by_us(path):
+            remove(path)
+            removed = True
+    if os.path.isdir(P("/etc/s6/sv/tailscaled")) and not os.path.exists(P("/etc/s6/sv/tailscaled/run")):
+        shutil.rmtree(P("/etc/s6/sv/tailscaled"), ignore_errors=True)
+        remove("/etc/s6/adminsv/default/contents.d/tailscaled")
+        run("s6-db-reload")
+    for sv in ("/etc/sv", "/etc/runit/sv"):
+        if written_by_us(f"{sv}/tailscaled/run"):
+            shutil.rmtree(P(f"{sv}/tailscaled"), ignore_errors=True)
+            removed = True
+    if removed and init.kind == "systemd":
+        run("systemctl", "daemon-reload")
+
+
+def removal_error(done):
+    errors = re.findall(r"(?mi)^(?:error|e): *(.+)$", done.stderr)
+    return errors[-1] if errors else last_line(done.stderr) or last_line(done.stdout) or str(done.returncode)
+
+
+def cmd_tailscale_remove():
+    """Log out, stop, remove: the package (or the static build), the package
+    source and the service that HomeMesh added, and Tailscale's state."""
+    state = load_state()
+    record = dict(state.get("tailscale") or {})
+    init = Init()
+    cli = tool("tailscale")
+    static = [path for path in ("/usr/local/bin/tailscale", "/usr/local/bin/tailscaled") if os.path.exists(P(path))]
+    manager = record.get("manager") or package_manager()
+    names = record.get("packages") or ["tailscale"]
+    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C")
+    if cli and not static:
+        if manager not in REMOVE_COMMANDS:
+            step("remove", False, N_("HomeMesh does not know this system's package manager. Remove the "
+                                     "tailscale package with it."))
+            return
+        if manager in REMOVE_TRIALS:
+            trial = run(*REMOVE_TRIALS[manager], *names, env=env, timeout=120)
+            if trial.returncode != 0:
+                step("remove", False, N_("Could not remove Tailscale with {tool}: {error}"), tool=manager,
+                     error=removal_error(trial))
+                return
+    if cli and tool("tailscaled"):
+        run(cli, "logout", timeout=30)  # this computer leaves the account; fine if it is offline
+        step("logout", True, N_("Logged this computer out of Tailscale."))
+    for service in ("tailscaled", "tailscale"):
+        if init.installed(service):
+            init.stop(service)
+            init.disable(service)
+    remove_service(init, record)
+    if static:
+        for path in static:
+            remove(path)
+    elif cli:
+        done = run(*REMOVE_COMMANDS[manager], *names, env=env, timeout=INSTALL_WAIT)
+        if done.returncode != 0:
+            step("remove", False, N_("Could not remove Tailscale with {tool}: {error}"), tool=manager,
+                 error=removal_error(done))
+            return
+    remove_sources(record)
+    for path in (APT_SOURCE, DNF_SOURCE):  # also those of a HomeMesh that did not note them
+        if read(path).startswith(SOURCE_MARK):
+            remove(path)
+    if os.path.isdir(P("/var/lib/tailscale")):
+        shutil.rmtree(P("/var/lib/tailscale"), ignore_errors=True)
+    state.pop("tailscale", None)
+    save_state(state)
+    step("remove", True, N_("Tailscale is uninstalled."))
 
 
 def main(argv):
@@ -1024,6 +1275,8 @@ def main(argv):
         cmd_set_hostname(argv[2])
     elif len(argv) == 2 and argv[1] == "tailscale":
         cmd_tailscale()
+    elif len(argv) == 2 and argv[1] == "tailscale-remove":
+        cmd_tailscale_remove()
     else:
         print(__doc__, file=sys.stderr)
         return 2

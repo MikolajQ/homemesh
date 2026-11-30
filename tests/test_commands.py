@@ -102,6 +102,26 @@ class CommandsTest(unittest.TestCase):
         self.assertTrue(self.sftp_works())
         self.assertTrue(self.forwarding_refused())
 
+    def test_message_and_screen_also_with_the_terminal_off(self):
+        """Through sshd and the gate: the request arrives, and screen-serve
+        keeps its own setting."""
+        os.environ["HOMEMESH_GATE"] = os.environ["HOMEMESH_GATE"].replace(
+            "env ", "env HOMEMESH_DESKTOP_RUNTIME=/nonexistent ", 1)
+        self.share("home", False)
+        done = subprocess.run(self.ssh_command("127.0.0.1", "homemesh message-serve"),
+                              input='{"text": "Hej", "seconds": 5}\n', capture_output=True, text=True, timeout=30)
+        self.assertIn('HOMEMESH-MESSAGE {"error": "no-desktop"}', done.stdout, done.stderr)
+        with state.transaction() as st:
+            st["share"] = dict(share.current(st), screen=False)
+        done = subprocess.run(self.ssh_command("127.0.0.1", "homemesh screen-serve"), input="{}\n",
+                              capture_output=True, text=True, timeout=30)
+        self.assertIn('HOMEMESH-SCREEN {"error": "off"}', done.stdout, done.stderr)
+
+    def ssh_command(self, *args):
+        return ["ssh", "-F", "/dev/null", "-i", str(self.key), "-p", str(self.port), "-o", "IdentitiesOnly=yes",
+                "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+                "-o", "LogLevel=ERROR", *args]
+
 
 if __name__ == "__main__":
     unittest.main()

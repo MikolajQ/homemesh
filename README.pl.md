@@ -13,7 +13,7 @@ SSH/SFTP, które ma każdy Linux.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pl/overview-dark.png">
-  <img alt="Okno HomeMesh: ten komputer z przełącznikiem udostępniania, co widzą inne komputery z czerwonym ostrzeżeniem, że połączone komputery mogą tu uruchamiać polecenia, i przyciskiem Wyłącz, dostęp spoza domu i zadania po zalogowaniu; połączone komputery z ich stanem i przyciskami Terminal i Otwórz; komputer w pobliżu gotowy do połączenia" src="docs/screenshots/pl/overview-light.png" width="544">
+  <img alt="Okno HomeMesh: ten komputer z przełącznikiem udostępniania, co widzą inne komputery z czerwonym ostrzeżeniem, że połączone komputery mogą tu uruchamiać polecenia, i przyciskiem Wyłącz, dostęp spoza domu i zadania po zalogowaniu; połączone komputery z ich stanem, polem Podłączaj po zalogowaniu, przyciskami terminala i Otwórz oraz menu z Wyślij komunikat i Pokaż ekran; komputer w pobliżu gotowy do połączenia" src="docs/screenshots/pl/overview-light.png" width="544">
 </picture>
 
 ## W skrócie
@@ -25,7 +25,9 @@ SSH/SFTP, które ma każdy Linux.
 | **Przedstawianie** | Nowy komputer wystarczy połączyć z dowolnym członkiem grupy, a pozna wszystkich; ci, których nie spotkał, dowiedzą się o nim przy najbliższym kontakcie. Usunięcie komputera rozchodzi się tak samo. |
 | **Twój menedżer plików** | Połączone komputery są zakładkami w menedżerach GTK (GVfs) i w Dolphinie (KIO). Kliknięcie montuje; opcjonalnie montują się po zalogowaniu. Wyłączony komputer ma dopisek: *(off) laptop*. |
 | **Wybierasz, co udostępniasz** | Cały katalog domowy albo tylko wybrane foldery, każdy do odczytu i zapisu albo tylko do odczytu. Wybrane foldery idą z piaskownicy: reszty katalogu domowego, kluczy i systemu po prostu tam nie ma. |
-| **Terminal na drugim komputerze** | *Terminal* obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
+| **Terminal na drugim komputerze** | Przycisk terminala obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
+| **Komunikat na cały ekran** | *Wyślij komunikat…* w menu ⋮ komputera pokazuje twój tekst dużymi literami na całym jego ekranie, na ciemnym tle, tak długo, jak wybierzesz, albo aż ktoś kliknie. Pod spodem, jeśli chcesz, *od laptop*. |
+| **Podgląd ekranu** | *Pokaż ekran…* otwiera podgląd ekranu drugiego komputera na żywo: obraz mniej więcej co sekundę, tylko gdy coś się zmieniło, mniejszy i rzadszy przy wolnej sieci. Powiadomienie na tamtym ekranie mówi, kto ogląda, a każdy komputer może to wyłączyć. |
 | **Poza domem** | Jedno kliknięcie ustawia Tailscale: HomeMesh go instaluje, uruchamia i otwiera stronę logowania, bez żadnych poleceń. Masz już NetBird, ZeroTier, Yggdrasil, Nebula albo WireGuard? Wykryje je sam. Połączenie idzie przez sieć lokalną, gdy się da, a w przeciwnym razie przez VPN; zakładki zostają te same. |
 | **Radzi sobie z niestabilną siecią** | Gdy sieć lokalna gubi drogę między dwoma komputerami (na przykład mesh Wi-Fi, który z opóźnieniem zauważa, że laptop się przeniósł), połączenia idą najpierw przez VPN, dopóki nie będzie spokoju przez trzy dni: w domu mniej więcej tak samo szybko, a otwarte foldery zostają otwarte. Okno o tym mówi i podpowiada, [co pomaga](docs/local-network.pl.md). |
 | **Lekki** | GTK 4 bez libadwaita, więc pasuje do każdego pulpitu. Bez demona w systemie: pliki podaje systemowy `sshd`, okno jest potrzebne tylko do znajdowania i łączenia komputerów, a jeden mały proces w twojej sesji oznacza wyłączone. Działa z systemd i bez niego. |
@@ -110,8 +112,14 @@ sam: w sekcji *Poza domem* włącz przełącznik, a potem kliknij **Ustaw
 Tailscale**.
 Po podaniu hasła administratora:
 - instaluje Tailscale systemowym menedżerem pakietów (pacman, apt, dnf,
-  zypper, xbps albo apk), a jeśli dystrybucja nie ma pakietu, oficjalną
-  statyczną wersję z pkgs.tailscale.com sprawdzoną sumą sha256;
+  zypper, xbps albo apk). W Debianie, Ubuntu i pochodnych, Fedorze i RHEL
+  najpierw dodaje własne, podpisane źródło pakietów Tailscale, tak jak robi
+  to instalator Tailscale: ich repozytoria nie mają Tailscale albo mają
+  starą wersję, a tak Tailscale przychodzi razem z aktualizacjami systemu.
+  Gdy pakietu nie ma wcale, bierze oficjalną statyczną wersję z
+  pkgs.tailscale.com sprawdzoną sumą sha256 i włącza własne aktualizacje
+  Tailscale (`tailscale set --auto-update`: podpisane wydania), bo nic
+  innego by jej nie aktualizowało;
 - uruchamia `tailscaled` przy starcie systemu z systemd, OpenRC, runit, s6
   albo dinit; gdy pakiet nie ma usługi dla danego systemu startowego (np. w
   Artix), zapisuje ją sam;
@@ -127,12 +135,21 @@ domem sprawdzenie rezygnuje po mniej więcej sekundzie), a VPN-u używa tylko
 wtedy, gdy drugiego komputera w niej nie ma. Poza domem pliki płyną przez łącze
 internetowe domu, więc duże pliki idą wolniej niż w domu.
 
-Tym samym przełącznikiem wyłączysz Tailscale na tym komputerze (`homemesh away
-off`). Połączone komputery dotrą do niego wtedy tylko w sieci lokalnej, a jego
-adres VPN od razu znika z jego karty, zamiast zostać na niej jak przy VPN-ie
-wyłączonym na chwilę. Tailscale zostaje zainstalowany i zalogowany, więc
-ponowne włączenie trwa sekundę i nie wymaga logowania. VPN, który prowadzisz
-sam, zostaje włączony: wyłącz go tam, gdzie go ustawiono.
+Tym samym przełącznikiem wyłączysz Tailscale na tym komputerze, a okno zapyta,
+jak:
+- **Wyłącz** (`homemesh away off`): połączone komputery dotrą do niego wtedy
+  tylko w sieci lokalnej, a jego adres VPN od razu znika z jego karty, zamiast
+  zostać na niej jak przy VPN-ie wyłączonym na chwilę. Tailscale zostaje
+  zainstalowany i zalogowany, więc ponowne włączenie trwa sekundę i nie
+  wymaga logowania.
+- **Odinstaluj…** (`homemesh away off --uninstall`): po haśle administratora
+  HomeMesh wylogowuje komputer z Tailscale, zatrzymuje usługę i usuwa pakiet
+  (albo wersję statyczną), dodane przez siebie źródło pakietów i definicję
+  usługi oraz stan Tailscale w `/var/lib/tailscale`. Okno najpierw pokazuje,
+  co zniknie. Gdy menedżer pakietów by odmówił (inny pakiet potrzebuje
+  Tailscale), nic nie zostaje zatrzymane ani wylogowane.
+
+VPN, który prowadzisz sam, zostaje włączony: wyłącz go tam, gdzie go ustawiono.
 
 VPN pomaga także w domu, w którym [sieć lokalna się
 zrywa](docs/local-network.pl.md): po drugim zerwaniu w ciągu trzech dni SSH
@@ -168,6 +185,46 @@ foot, Alacritty, xterm…). Znika przy komputerach z wyłączonym terminalem;
 HomeMesh sprzed 0.8 nie ma tego ustawienia i przy całym katalogu domowym
 pozwala na polecenia.
 
+## Komunikaty i ekran
+
+Oba są w menu ⋮ połączonego komputera, obok *Usuń z grupy…*, i działają, gdy
+tamten komputer jest osiągalny i ma HomeMesh 0.9 lub nowszy.
+
+**Wyślij komunikat…** pokazuje twój tekst na całym ekranie drugiego komputera,
+białym na ciemnym tle, na każdym monitorze: przez 5 lub 10 sekund, pół
+minuty, minutę, pięć minut albo aż ktoś kliknie lub naciśnie Esc. *Pokaż, kto
+wysyła* dodaje pod spodem *od laptop*. Gdy tamten ekran jest zablokowany, okno
+mówi o tym tutaj, a odliczanie tam czeka na odblokowanie. W terminalu:
+`homemesh message laptop "Obiad gotowy" --seconds 30`.
+
+**Pokaż ekran…** otwiera okno z ekranem drugiego komputera. To obrazy, nie
+wideo: okno prosi o jeden obraz naraz, a druga strona robi zrzut i wysyła go
+jako JPEG albo samo „bez zmian”, gdy nic się nie zmieniło, więc nieruchomy
+ekran kosztuje kilka bajtów. Z czasu każdego obrazu okno dobiera rozmiar,
+jakość i tempo: w sieci lokalnej do dwóch obrazów na sekundę w pełnym
+rozmiarze, przez wolny VPN mniejsze i nawet co pięć sekund; nigdy większe
+niż okno. Przy ekranie 1920×1080 obraz ma 30–310 KB, a jego zrobienie trwa
+20–70 ms. *Zapisz* zachowuje bieżący obraz; `homemesh screen laptop` zapisuje
+jeden z terminala.
+
+Na oglądanym komputerze, dopóki ktoś ogląda, powiadomienie mówi, kto.
+*Pozwól innym komputerom oglądać ten ekran* (w *Co widzą inne komputery*,
+domyślnie włączone) wyłącza podgląd; pozostałe komputery mają wtedy szare
+*Pokaż ekran…*. Zrzuty, zależnie od pulpitu:
+- X11: sam HomeMesh, przez Xlib;
+- kompozytory wlroots (labwc, sway, Wayfire, Hyprland, niri…): `grim`;
+- KDE Plasma: `spectacle`;
+- GNOME: portal ScreenCast przez PipeWire i GStreamer. GNOME nie pozwala
+  innym programom robić zrzutów po cichu (jego portal Screenshot za każdym
+  razem błyska ekranem i zapisuje plik), więc HomeMesh pyta raz, zaraz po
+  *Włącz* albo przyciskiem *Zezwól…* w oknie: wybierz ekran, zostaw
+  *Zapamiętaj*. Gdy ktoś ogląda, GNOME pokazuje też własny znak udostępniania
+  ekranu.
+
+Czego pulpitowi brakuje (`grim`, `spectacle`, wtyczki PipeWire dla
+GStreamera), okno proponuje zainstalować. Komunikaty i ekran trafiają do
+pulpitu także bez systemd: HomeMesh znajduje go wśród procesów twojej sesji.
+
 ## W terminalu
 
     homemesh                 # okno (na pulpicie)
@@ -184,10 +241,14 @@ pozwala na polecenia.
     homemesh share remove ~/Publiczny
     homemesh share home      # z powrotem cały katalog domowy
     homemesh share terminal on|off   # czy połączone komputery mogą tu uruchamiać polecenia
+    homemesh share screen on|off     # czy mogą oglądać ten ekran
     homemesh autostart on|off
     homemesh rename NAZWA    # zmień nazwę tego komputera w sieci
     homemesh away            # ustaw Tailscale do dostępu spoza domu
     homemesh away off        # wyłącz Tailscale z powrotem
+    homemesh away off --uninstall    # wyloguj i usuń Tailscale
+    homemesh message NAZWA TEKST [--seconds N] [--anonymous]
+    homemesh screen NAZWA [-o PLIK]  # zapisz zrzut ekranu tamtego komputera
     homemesh reset           # opuść grupę i usuń ustawienia HomeMesh
 
 ## Jak to działa
@@ -261,6 +322,9 @@ zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
   tam programów, a z włączonym terminalem (domyślnie) uruchamiają je wprost.
   Łącz tylko własne komputery albo udostępniaj wybrane foldery.
 - Klucze połączonych komputerów nie przekierowują portów, agenta SSH ani X11.
+- Połączone komputery mogą oglądać ten ekran, chyba że to wyłączysz; dopóki
+  oglądają, powiadomienie mówi, kto. Jako nadawca komunikatu pojawia się tylko
+  nazwa komputera z grupy, nigdy dowolny tekst.
 - Klucze działają tylko z adresów prywatnych i z adresów VPN danego komputera.
   `sshd` przestaje przyjmować hasła przez sieć.
 - Parowanie i wykrywanie przyjmują tylko sieć lokalną (oraz adresy
@@ -272,7 +336,9 @@ Wersja 0.8: młoda. Sprawdzona między komputerami z systemami opartymi na Archu
 z GNOME, KDE Plasma i LXQt. Oznaczanie wyłączonych komputerów sprawdzone z
 pcmanfm-qt; obsługa Dolphina, instalowanie pakietów poza Archem i systemy bez
 systemd (OpenRC, runit, s6, dinit) są napisane, ale jeszcze nie sprawdzone na
-żywo. Zgłoszenia mile widziane.
+żywo. Komunikaty i ekran sprawdzone na labwc i przez portal ScreenCast z
+xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 są napisane, ale
+jeszcze nie sprawdzone na tych pulpitach. Zgłoszenia mile widziane.
 
 ## Odinstalowanie
 
@@ -281,7 +347,7 @@ systemd (OpenRC, runit, s6, dinit) są napisane, ale jeszcze nie sprawdzone na
 
 ## Dla programistów
 
-    make test                            # 160 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 193 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 

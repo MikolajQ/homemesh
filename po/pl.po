@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: homemesh\n"
 "Report-Msgid-Bugs-To: https://github.com/MikolajQ/homemesh/issues\n"
-"POT-Creation-Date: 2026-11-27 18:27+0100\n"
+"POT-Creation-Date: 2026-11-30 13:44+0100\n"
 "PO-Revision-Date: 2026-11-24 16:00+0100\n"
 "Last-Translator: MikolajQ\n"
 "Language-Team: Polish\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 "
 "|| n%100>14) ? 1 : 2);\n"
 
-#: helper/homemesh-helper:397
+#: helper/homemesh-helper:435
 #, python-brace-format
 msgid ""
 "HomeMesh does not know this system's package manager. Install these packages "
@@ -25,7 +25,7 @@ msgstr ""
 "HomeMesh nie zna menedżera pakietów tego systemu. Zainstaluj nim te pakiety: "
 "{packages}."
 
-#: helper/homemesh-helper:404
+#: helper/homemesh-helper:442
 #, python-brace-format
 msgid ""
 "Could not install {packages} with {tool}: {error}. Update the system, then "
@@ -34,16 +34,16 @@ msgstr ""
 "Nie udało się zainstalować {packages} ({tool}): {error}. Zaktualizuj system "
 "i spróbuj ponownie."
 
-#: helper/homemesh-helper:407
+#: helper/homemesh-helper:445
 #, python-brace-format
 msgid "Installed {packages}."
 msgstr "Zainstalowano: {packages}."
 
-#: helper/homemesh-helper:430
+#: helper/homemesh-helper:468
 msgid "The SSH server is missing."
 msgstr "Brak serwera SSH."
 
-#: helper/homemesh-helper:433
+#: helper/homemesh-helper:471
 msgid ""
 "/etc/ssh/sshd_config does not read the sshd_config.d directory. Add at its "
 "top: Include /etc/ssh/sshd_config.d/*.conf"
@@ -51,60 +51,60 @@ msgstr ""
 "Plik /etc/ssh/sshd_config nie wczytuje katalogu sshd_config.d. Dopisz na "
 "jego początku: Include /etc/ssh/sshd_config.d/*.conf"
 
-#: helper/homemesh-helper:448
+#: helper/homemesh-helper:486
 #, python-brace-format
 msgid "The SSH server refused the settings: {error}"
 msgstr "Serwer SSH odrzucił ustawienia: {error}"
 
-#: helper/homemesh-helper:450
+#: helper/homemesh-helper:488
 msgid ""
 "Network logins with keys only, no passwords; the root account is locked out."
 msgstr "Logowanie przez sieć tylko kluczem, bez haseł; konto root zablokowane."
 
-#: helper/homemesh-helper:456
+#: helper/homemesh-helper:494
 msgid "Unknown init system. Turn on the sshd service by hand."
 msgstr "Nie rozpoznaję systemu startowego. Włącz usługę sshd ręcznie."
 
-#: helper/homemesh-helper:461
+#: helper/homemesh-helper:499
 #, python-brace-format
 msgid "The sshd service for the {init} init system is missing."
 msgstr "Brak usługi sshd dla systemu init {init}."
 
-#: helper/homemesh-helper:470
+#: helper/homemesh-helper:508
 #, python-brace-format
 msgid "Could not start sshd: {error}"
 msgstr "Nie udało się uruchomić sshd: {error}"
 
-#: helper/homemesh-helper:472
+#: helper/homemesh-helper:510
 msgid "The SSH server is running and will start with the computer."
 msgstr "Serwer SSH działa i będzie startował razem z komputerem."
 
-#: helper/homemesh-helper:504
+#: helper/homemesh-helper:542
 msgid "No ufw or firewalld firewall found, so there is nothing to open."
 msgstr "Nie wykryto zapory ufw ani firewalld, więc nic nie trzeba otwierać."
 
-#: helper/homemesh-helper:515
+#: helper/homemesh-helper:553
 #, python-brace-format
 msgid "Firewall ({kind}): ports open for the local network, and SSH for VPNs."
 msgstr "Zapora ({kind}): otwarte porty dla sieci lokalnej i SSH dla sieci VPN."
 
-#: helper/homemesh-helper:530
+#: helper/homemesh-helper:568
 msgid "Firewall: the ports opened for HomeMesh are closed again."
 msgstr "Zapora: zamknięte porty otwarte dla HomeMesh."
 
-#: helper/homemesh-helper:632
+#: helper/homemesh-helper:670
 #, python-brace-format
 msgid ""
 ".local names work ({how}). This overrides MulticastDNS={value} in {path}."
 msgstr ""
 "Nazwy .local działają ({how}). Nadpisano MulticastDNS={value} z pliku {path}."
 
-#: helper/homemesh-helper:635 helper/homemesh-helper:673
+#: helper/homemesh-helper:673 helper/homemesh-helper:711
 #, python-brace-format
 msgid ".local names work ({how})."
 msgstr "Nazwy .local działają ({how})."
 
-#: helper/homemesh-helper:651
+#: helper/homemesh-helper:689
 #, python-brace-format
 msgid ""
 "MulticastDNS={value} in {path} keeps mDNS off in systemd-resolved. Remove "
@@ -113,7 +113,7 @@ msgstr ""
 "MulticastDNS={value} w pliku {path} wyłącza mDNS w systemd-resolved. Usuń tę "
 "linię, potem kliknij „Napraw”."
 
-#: helper/homemesh-helper:654
+#: helper/homemesh-helper:692
 msgid ""
 "Could not turn on mDNS: the avahi-daemon service is masked. Run: sudo "
 "systemctl unmask avahi-daemon.service avahi-daemon.socket, then click “Fix”."
@@ -122,65 +122,72 @@ msgstr ""
 "sudo systemctl unmask avahi-daemon.service avahi-daemon.socket, potem "
 "kliknij „Napraw”."
 
-#: helper/homemesh-helper:662
+#: helper/homemesh-helper:700
 msgid ""
 "Avahi, the service that lets other computers find this one by name, is "
 "missing."
 msgstr ""
 "Brak Avahi, usługi, dzięki której inne komputery znajdują ten po nazwie."
 
-#: helper/homemesh-helper:670
+#: helper/homemesh-helper:708
 #, python-brace-format
 msgid "Could not start Avahi: {error}"
 msgstr "Nie udało się uruchomić Avahi: {error}"
 
-#: helper/homemesh-helper:675
+#: helper/homemesh-helper:713
 msgid "The nss-mdns package, which finds other computers by name, is missing."
 msgstr "Brak pakietu nss-mdns, który znajduje inne komputery po nazwie."
 
-#: helper/homemesh-helper:831
+#: helper/homemesh-helper:959
+msgid ""
+"Added Tailscale's package source: Tailscale gets updated with the system."
+msgstr ""
+"Dodano źródło pakietów Tailscale: Tailscale będzie aktualizowany razem z "
+"systemem."
+
+#: helper/homemesh-helper:966
 msgid "Tailscale is already installed."
 msgstr "Tailscale jest już zainstalowany."
 
-#: helper/homemesh-helper:838
+#: helper/homemesh-helper:980
 #, python-brace-format
 msgid "Installed Tailscale with {tool}."
 msgstr "Zainstalowano Tailscale przez {tool}."
 
-#: helper/homemesh-helper:845
+#: helper/homemesh-helper:988
 #, python-brace-format
 msgid "Could not install Tailscale: {error}"
 msgstr "Nie udało się zainstalować Tailscale: {error}"
 
-#: helper/homemesh-helper:847
+#: helper/homemesh-helper:991
 #, python-brace-format
 msgid "Installed Tailscale {version} from tailscale.com."
 msgstr "Zainstalowano Tailscale {version} z tailscale.com."
 
-#: helper/homemesh-helper:892
+#: helper/homemesh-helper:1044
 msgid "Unknown init system. Turn on the tailscaled service by hand."
 msgstr "Nie rozpoznaję systemu startowego. Włącz usługę tailscaled ręcznie."
 
-#: helper/homemesh-helper:902
+#: helper/homemesh-helper:1054
 #, python-brace-format
 msgid "Could not start Tailscale: {error}"
 msgstr "Nie udało się uruchomić Tailscale: {error}"
 
-#: helper/homemesh-helper:907
+#: helper/homemesh-helper:1059
 #, python-brace-format
 msgid "Tailscale did not start within {seconds} seconds."
 msgstr "Tailscale nie wystartował w ciągu {seconds} sekund."
 
-#: helper/homemesh-helper:911
+#: helper/homemesh-helper:1063
 msgid "Tailscale is running and will start with the computer."
 msgstr "Tailscale działa i będzie startował razem z komputerem."
 
-#: helper/homemesh-helper:921
+#: helper/homemesh-helper:1073
 #, python-brace-format
 msgid "Could not let {user} control Tailscale: {error}"
 msgstr "Nie udało się dać użytkownikowi {user} sterowania Tailscale: {error}"
 
-#: helper/homemesh-helper:924
+#: helper/homemesh-helper:1076
 #, python-brace-format
 msgid ""
 "{user} can log in to Tailscale and turn it on and off without the "
@@ -189,7 +196,7 @@ msgstr ""
 "{user} może logować się do Tailscale oraz go włączać i wyłączać bez hasła "
 "administratora."
 
-#: helper/homemesh-helper:948
+#: helper/homemesh-helper:1100
 msgid ""
 "Other users of this computer still share their folders, so the SSH server "
 "stays on."
@@ -197,11 +204,11 @@ msgstr ""
 "Inni użytkownicy tego komputera nadal udostępniają swoje katalogi, więc "
 "serwer SSH zostaje włączony."
 
-#: helper/homemesh-helper:963
+#: helper/homemesh-helper:1115
 msgid "The SSH server is back to its settings from before HomeMesh."
 msgstr "Serwer SSH wrócił do ustawień sprzed HomeMesh."
 
-#: helper/homemesh-helper:972
+#: helper/homemesh-helper:1124
 msgid ""
 "A name may have lowercase letters, digits and hyphens (no hyphen at the "
 "start or end)."
@@ -209,66 +216,97 @@ msgstr ""
 "Nazwa może mieć małe litery, cyfry i myślniki (bez myślnika na początku i "
 "końcu)."
 
-#: helper/homemesh-helper:993
+#: helper/homemesh-helper:1145
 #, python-brace-format
 msgid "This computer is now called {name} ({name}.local)."
 msgstr "Ten komputer nazywa się teraz {name} ({name}.local)."
 
-#: homemesh/cli.py:47 homemesh/gui.py:969
+#: helper/homemesh-helper:1161
+msgid ""
+"Tailscale will keep itself up to date (signed releases from tailscale.com)."
+msgstr ""
+"Tailscale będzie sam się aktualizował (podpisane wydania z tailscale.com)."
+
+#: helper/homemesh-helper:1163
+#, python-brace-format
+msgid "Could not turn on Tailscale's own updates: {error}"
+msgstr "Nie udało się włączyć samodzielnych aktualizacji Tailscale: {error}"
+
+#: helper/homemesh-helper:1223
+msgid ""
+"HomeMesh does not know this system's package manager. Remove the tailscale "
+"package with it."
+msgstr ""
+"HomeMesh nie zna menedżera pakietów tego systemu. Usuń nim pakiet tailscale."
+
+#: helper/homemesh-helper:1229 helper/homemesh-helper:1246
+#, python-brace-format
+msgid "Could not remove Tailscale with {tool}: {error}"
+msgstr "Nie udało się usunąć Tailscale przez {tool}: {error}"
+
+#: helper/homemesh-helper:1234
+msgid "Logged this computer out of Tailscale."
+msgstr "Wylogowano ten komputer z Tailscale."
+
+#: helper/homemesh-helper:1257 homemesh/cli.py:194 homemesh/gui.py:1570
+msgid "Tailscale is uninstalled."
+msgstr "Tailscale jest odinstalowany."
+
+#: homemesh/cli.py:48 homemesh/gui.py:1234
 msgid "paired directly"
 msgstr "połączony bezpośrednio"
 
-#: homemesh/cli.py:50 homemesh/gui.py:971
+#: homemesh/cli.py:51 homemesh/gui.py:1236
 #, python-brace-format
 msgid "introduced by {name}"
 msgstr "przedstawiony przez {name}"
 
-#: homemesh/cli.py:51 homemesh/gui.py:972
+#: homemesh/cli.py:52 homemesh/gui.py:1237
 msgid "introduced by another computer"
 msgstr "przedstawiony przez inny komputer"
 
-#: homemesh/cli.py:57
+#: homemesh/cli.py:58
 #, python-brace-format
 msgid "This computer: {name}  (other computers see it as {name}.local)"
 msgstr "Ten komputer: {name}  (inne komputery widzą go jako {name}.local)"
 
-#: homemesh/cli.py:59
+#: homemesh/cli.py:60
 msgid "Sharing: off. Turn on: homemesh enable"
 msgstr "Udostępnianie: wyłączone. Włącz: homemesh enable"
 
-#: homemesh/cli.py:61
+#: homemesh/cli.py:62
 msgid "Sharing: on, but the SSH server is not running. Fix: homemesh enable"
 msgstr ""
 "Udostępnianie: włączone, ale serwer SSH nie działa. Napraw: homemesh enable"
 
-#: homemesh/cli.py:63
+#: homemesh/cli.py:64
 msgid "Sharing: on"
 msgstr "Udostępnianie: włączone"
 
-#: homemesh/cli.py:65
+#: homemesh/cli.py:66
 #, python-brace-format
 msgid ".local names: working ({how})"
 msgstr "Nazwy .local: działają ({how})"
 
-#: homemesh/cli.py:66
+#: homemesh/cli.py:67
 msgid ".local names: not working. Fix: homemesh enable"
 msgstr "Nazwy .local: nie działają. Napraw: homemesh enable"
 
-#: homemesh/cli.py:67 homemesh/cli.py:402 homemesh/cli.py:415
+#: homemesh/cli.py:68 homemesh/cli.py:473 homemesh/cli.py:486
 #, python-brace-format
 msgid "Shared: {what}"
 msgstr "Udostępniane: {what}"
 
-#: homemesh/cli.py:70 homemesh/cli.py:131 homemesh/cli.py:156
+#: homemesh/cli.py:72 homemesh/cli.py:135 homemesh/cli.py:160
 #, python-brace-format
 msgid "Away from home: through {vpn}"
 msgstr "Poza domem: przez {vpn}"
 
-#: homemesh/cli.py:71
+#: homemesh/cli.py:73
 msgid "Away from home: not reachable. Set up Tailscale: homemesh away"
 msgstr "Poza domem: niedostępny. Ustaw Tailscale: homemesh away"
 
-#: homemesh/cli.py:72 homemesh/cli.py:460
+#: homemesh/cli.py:74 homemesh/cli.py:541
 msgid ""
 "At login: syncs the group, connects the chosen computers and marks the ones "
 "that are off"
@@ -276,66 +314,66 @@ msgstr ""
 "Po zalogowaniu: uzgadnia grupę, podłącza wybrane komputery i oznacza "
 "wyłączone"
 
-#: homemesh/cli.py:73
+#: homemesh/cli.py:75
 msgid "At login: nothing (turn on: homemesh autostart on)"
 msgstr "Po zalogowaniu: nic (homemesh autostart on włącza)"
 
-#: homemesh/cli.py:76
+#: homemesh/cli.py:78
 msgid "Paired computers: none. Pair: homemesh pair"
 msgstr "Połączone komputery: brak. Połącz: homemesh pair"
 
-#: homemesh/cli.py:78
+#: homemesh/cli.py:80
 msgid "Paired computers:"
 msgstr "Połączone komputery:"
 
-#: homemesh/cli.py:82 homemesh/gui.py:763
+#: homemesh/cli.py:84 homemesh/gui.py:1026
 msgid "not reachable"
 msgstr "niedostępny"
 
-#: homemesh/cli.py:82
+#: homemesh/cli.py:84
 msgid "on the local network"
 msgstr "w sieci lokalnej"
 
-#: homemesh/cli.py:82
+#: homemesh/cli.py:84
 msgid "through VPN"
 msgstr "przez VPN"
 
-#: homemesh/cli.py:84 homemesh/gui.py:757
+#: homemesh/cli.py:86 homemesh/gui.py:1020
 msgid "through VPN, as the local network keeps breaking"
 msgstr "przez VPN, bo sieć lokalna się zrywa"
 
-#: homemesh/cli.py:93 homemesh/cli.py:443
+#: homemesh/cli.py:95 homemesh/cli.py:524
 msgid "Install the missing packages? [y/N] "
 msgstr "Zainstalować brakujące pakiety? [t/N] "
 
-#: homemesh/cli.py:96
+#: homemesh/cli.py:98
 msgid "Sharing is on. Now pair your computers: homemesh pair"
 msgstr "Udostępnianie włączone. Teraz połącz komputery: homemesh pair"
 
-#: homemesh/cli.py:100 homemesh/gui.py:1181
+#: homemesh/cli.py:102 homemesh/gui.py:1463
 msgid "Sharing is off."
 msgstr "Udostępnianie wyłączone."
 
-#: homemesh/cli.py:105 homemesh/gui.py:1301
+#: homemesh/cli.py:107 homemesh/gui.py:1628
 #, python-brace-format
 msgid "New name: {name}.local"
 msgstr "Nowa nazwa: {name}.local"
 
-#: homemesh/cli.py:136
+#: homemesh/cli.py:140
 msgid ""
 "Installing and starting Tailscale (asks for the administrator password)…"
 msgstr "Instaluję i uruchamiam Tailscale (pyta o hasło administratora)…"
 
-#: homemesh/cli.py:138 homemesh/gui.py:397
+#: homemesh/cli.py:142 homemesh/gui.py:397
 msgid "Connecting to Tailscale…"
 msgstr "Łączę z Tailscale…"
 
-#: homemesh/cli.py:140
+#: homemesh/cli.py:144
 #, python-brace-format
 msgid "Approve this computer in Tailscale's admin page: {url}"
 msgstr "Zatwierdź ten komputer na stronie administracyjnej Tailscale: {url}"
 
-#: homemesh/cli.py:143
+#: homemesh/cli.py:147
 #, python-brace-format
 msgid ""
 "Log in to Tailscale in your browser (the same account on all your "
@@ -344,37 +382,48 @@ msgstr ""
 "Zaloguj się do Tailscale w przeglądarce (tym samym kontem na wszystkich "
 "komputerach): {url}"
 
-#: homemesh/cli.py:157 homemesh/gui.py:431
+#: homemesh/cli.py:161 homemesh/gui.py:431
 msgid "This computer is connected to Tailscale."
 msgstr "Ten komputer jest połączony z Tailscale."
 
-#: homemesh/cli.py:158 homemesh/gui.py:433
+#: homemesh/cli.py:162 homemesh/gui.py:433
 msgid ""
 "Now set up Tailscale the same way on your other computers, with the same "
 "account."
 msgstr ""
 "Teraz ustaw Tailscale tak samo na pozostałych komputerach, tym samym kontem."
 
-#: homemesh/cli.py:172
+#: homemesh/cli.py:176
 #, python-brace-format
 msgid "Away from home: still through {vpn}, which HomeMesh does not turn off"
 msgstr "Poza domem: nadal przez {vpn}, którego HomeMesh nie wyłącza"
 
-#: homemesh/cli.py:173
+#: homemesh/cli.py:177
 msgid "Away from home: off. Turn on: homemesh away"
 msgstr "Poza domem: wyłączone. Włącz: homemesh away"
 
-#: homemesh/cli.py:192
+#: homemesh/cli.py:184
+#, python-brace-format
+msgid ""
+"Uninstalling Tailscale logs this computer out of your Tailscale account and "
+"removes: {what}."
+msgstr "Odinstalowanie wyloguje ten komputer z konta Tailscale i usunie: {what}."
+
+#: homemesh/cli.py:186
+msgid "Uninstall Tailscale? [y/N] "
+msgstr "Odinstalować Tailscale? [t/N] "
+
+#: homemesh/cli.py:213
 #, python-brace-format
 msgid "  Code:  {code}"
 msgstr "  Kod:  {code}"
 
-#: homemesh/cli.py:194
+#: homemesh/cli.py:215
 #, python-brace-format
 msgid "Check that {name} shows the same code."
 msgstr "Sprawdź, czy na komputerze {name} widać ten sam kod."
 
-#: homemesh/cli.py:195
+#: homemesh/cli.py:216
 msgid ""
 "Paired computers have full access to each other's home folders: pair only "
 "your own."
@@ -382,30 +431,30 @@ msgstr ""
 "Połączone komputery mają pełny dostęp do swoich katalogów domowych: łącz "
 "tylko własne."
 
-#: homemesh/cli.py:197
+#: homemesh/cli.py:218
 msgid "Does it match? [y/N] "
 msgstr "Zgadza się? [t/N] "
 
-#: homemesh/cli.py:200 homemesh/gui.py:656
+#: homemesh/cli.py:221 homemesh/gui.py:663
 #, python-brace-format
 msgid "Waiting for confirmation on {name}…"
 msgstr "Czekam na potwierdzenie na komputerze {name}…"
 
-#: homemesh/cli.py:206
+#: homemesh/cli.py:227
 #, python-brace-format
 msgid "✓ Paired with {name}."
 msgstr "✓ Połączono z {name}."
 
-#: homemesh/cli.py:216
+#: homemesh/cli.py:237
 #, python-brace-format
 msgid "Cannot listen on the network ({error})."
 msgstr "Nie mogę nasłuchiwać w sieci ({error})."
 
-#: homemesh/cli.py:232
+#: homemesh/cli.py:253
 msgid "Looking for computers with HomeMesh open…"
 msgstr "Szukam komputerów z otwartym HomeMesh…"
 
-#: homemesh/cli.py:238
+#: homemesh/cli.py:259
 msgid ""
 "None found. Open HomeMesh on the other computer (or run “homemesh pair --"
 "wait” there) and try again."
@@ -413,20 +462,20 @@ msgstr ""
 "Nie widzę żadnego. Otwórz HomeMesh na drugim komputerze (albo uruchom tam "
 "„homemesh pair --wait”) i spróbuj ponownie."
 
-#: homemesh/cli.py:242
+#: homemesh/cli.py:263
 msgid "  (sharing is off)"
 msgstr "  (udostępnianie wyłączone)"
 
-#: homemesh/cli.py:245
+#: homemesh/cli.py:266
 msgid "Computer number: "
 msgstr "Numer komputera: "
 
-#: homemesh/cli.py:254
+#: homemesh/cli.py:275
 msgid "Sharing is off on this computer. First: homemesh enable"
 msgstr ""
 "Udostępnianie na tym komputerze jest wyłączone. Najpierw: homemesh enable"
 
-#: homemesh/cli.py:282
+#: homemesh/cli.py:303
 #, python-brace-format
 msgid ""
 "Waiting to be paired (port {port}). On the other computer, click “Connect” "
@@ -435,16 +484,16 @@ msgstr ""
 "Czekam na połączenie (port {port}). Na drugim komputerze kliknij „Połącz” "
 "przy nazwie {name}. Ctrl+C przerywa."
 
-#: homemesh/cli.py:298
+#: homemesh/cli.py:319
 msgid "Catching up with the rest of the group…"
 msgstr "Uzgadniam grupę z pozostałymi komputerami…"
 
-#: homemesh/cli.py:308
+#: homemesh/cli.py:329
 #, python-brace-format
 msgid "No computer called “{name}”."
 msgstr "Nie znam komputera „{name}”."
 
-#: homemesh/cli.py:312
+#: homemesh/cli.py:333
 #, python-brace-format
 msgid ""
 "Removed {name}. The other computers will learn about it the next time they "
@@ -453,15 +502,15 @@ msgstr ""
 "Usunięto {name}. Pozostałe komputery dowiedzą się o tym przy najbliższym "
 "uzgadnianiu."
 
-#: homemesh/cli.py:376
+#: homemesh/cli.py:397
 msgid "Remove this computer from the group and all HomeMesh settings? [y/N] "
 msgstr "Usunąć ten komputer z grupy i wszystkie ustawienia HomeMesh? [t/N] "
 
-#: homemesh/cli.py:388
+#: homemesh/cli.py:409
 msgid "Done. To turn sharing off as well: homemesh disable"
 msgstr "Gotowe. Udostępnianie wyłączysz poleceniem: homemesh disable"
 
-#: homemesh/cli.py:394
+#: homemesh/cli.py:415
 msgid ""
 "  ! Paired computers can run any program on this account, as you. Turn off: "
 "homemesh share terminal off"
@@ -469,7 +518,52 @@ msgstr ""
 "  ! Połączone komputery mogą uruchamiać dowolne programy na tym koncie, tak "
 "jak ty. Wyłącz: homemesh share terminal off"
 
-#: homemesh/cli.py:407
+#: homemesh/cli.py:420
+msgid "Screen: paired computers can look at it (a notification says who)"
+msgstr "Ekran: połączone komputery mogą go oglądać (powiadomienie mówi, który)"
+
+#: homemesh/cli.py:421
+msgid ""
+"Screen: not shown to other computers (turn on: homemesh share screen on)"
+msgstr ""
+"Ekran: niewidoczny dla innych komputerów (włącz: homemesh share screen on)"
+
+#: homemesh/cli.py:427
+#, python-brace-format
+msgid "No paired computer called {name}."
+msgstr "Nie ma połączonego komputera o nazwie {name}."
+
+#: homemesh/cli.py:440
+#, python-brace-format
+msgid ""
+"A message needs 1 to {limit} characters and 0 to {most} seconds (0: until "
+"closed)."
+msgstr ""
+"Komunikat musi mieć od 1 do {limit} znaków i od 0 do {most} sekund (0: do "
+"zamknięcia)."
+
+#: homemesh/cli.py:448
+#, python-brace-format
+msgid "Shown on {name}; the screen is locked, so it waits there to be seen."
+msgstr ""
+"Pokazano na {name}; ekran jest zablokowany, więc komunikat poczeka tam do "
+"odblokowania."
+
+#: homemesh/cli.py:449 homemesh/gui.py:788
+#, python-brace-format
+msgid "Shown on {name}."
+msgstr "Pokazano na {name}."
+
+#: homemesh/cli.py:461
+msgid "No picture."
+msgstr "Brak obrazu."
+
+#: homemesh/cli.py:465
+#, python-brace-format
+msgid "Saved the screen of {name} in {path}."
+msgstr "Zapisano ekran komputera {name} w {path}."
+
+#: homemesh/cli.py:478
 #, python-brace-format
 msgid ""
 "Ended {n} running connections; other computers have to open the folder again."
@@ -477,48 +571,53 @@ msgstr ""
 "Zakończono bieżące połączenia ({n}); inne komputery muszą otworzyć folder "
 "ponownie."
 
-#: homemesh/cli.py:423
+#: homemesh/cli.py:494
+msgid "Say on or off: homemesh share screen on|off"
+msgstr "Podaj on albo off: homemesh share screen on|off"
+
+#: homemesh/cli.py:504
 msgid "Say on or off: homemesh share terminal on|off"
 msgstr "Podaj on albo off: homemesh share terminal on|off"
 
 #
-#: homemesh/cli.py:426
+#: homemesh/cli.py:507
 msgid ""
 "The terminal goes with the whole home folder. First: homemesh share home"
 msgstr ""
 "Terminal działa tylko z całym katalogiem domowym. Najpierw: homemesh share "
 "home"
 
-#: homemesh/cli.py:429
+#: homemesh/cli.py:510
 msgid ""
 "Other computers learn of it when they next sync (homemesh sync does it now)."
 msgstr ""
 "Inne komputery dowiedzą się o tym przy najbliższej synchronizacji (homemesh "
 "sync zrobi ją od razu)."
 
-#: homemesh/cli.py:432
+#: homemesh/cli.py:513
 msgid "Name a folder."
 msgstr "Podaj folder."
 
-#: homemesh/cli.py:438
+#: homemesh/cli.py:519
 #, python-brace-format
 msgid "No such folder: {path}"
 msgstr "Nie ma takiego folderu: {path}"
 
-#: homemesh/cli.py:442
+#: homemesh/cli.py:523
 #, python-brace-format
 msgid "Sharing chosen folders needs: {packages}."
 msgstr "Do udostępniania wybranych folderów potrzeba: {packages}."
 
-#: homemesh/cli.py:445 homemesh/gui.py:586 homemesh/gui.py:1194
+#: homemesh/cli.py:526 homemesh/gui.py:593 homemesh/gui.py:1479
+#: homemesh/gui.py:1508
 msgid "Installed."
 msgstr "Zainstalowano."
 
-#: homemesh/cli.py:461
+#: homemesh/cli.py:542
 msgid "At login: nothing"
 msgstr "Po zalogowaniu: nic"
 
-#: homemesh/cli.py:474
+#: homemesh/cli.py:555
 #, python-brace-format
 msgid ""
 "{app}: the home folders of your computers in your file manager. Without "
@@ -527,47 +626,47 @@ msgstr ""
 "{app}: katalogi domowe twoich komputerów w menedżerze plików. Bez argumentów "
 "otwiera okno."
 
-#: homemesh/cli.py:477
+#: homemesh/cli.py:558
 msgid "COMMAND"
 msgstr "POLECENIE"
 
-#: homemesh/cli.py:478
+#: homemesh/cli.py:559
 msgid "the state of this computer and the group"
 msgstr "stan tego komputera i grupy"
 
-#: homemesh/cli.py:479
+#: homemesh/cli.py:560
 msgid "turn sharing on (asks for the administrator password)"
 msgstr "włącz udostępnianie (pyta o hasło administratora)"
 
-#: homemesh/cli.py:480
+#: homemesh/cli.py:561
 msgid "install missing packages without asking"
 msgstr "instaluj brakujące pakiety bez pytania"
 
-#: homemesh/cli.py:482
+#: homemesh/cli.py:563
 msgid "turn sharing off"
 msgstr "wyłącz udostępnianie"
 
-#: homemesh/cli.py:483
+#: homemesh/cli.py:564
 msgid "pair with another computer (with a code)"
 msgstr "połącz z innym komputerem (kodem)"
 
-#: homemesh/cli.py:484
+#: homemesh/cli.py:565
 msgid "the other computer's name or address[:port]"
 msgstr "nazwa albo adres[:port] drugiego komputera"
 
-#: homemesh/cli.py:485
+#: homemesh/cli.py:566
 msgid "wait for the other computer to start"
 msgstr "czekaj, aż drugi komputer zacznie"
 
-#: homemesh/cli.py:487
+#: homemesh/cli.py:568
 msgid "remove a computer from the group"
 msgstr "usuń komputer z grupy"
 
-#: homemesh/cli.py:490
+#: homemesh/cli.py:571
 msgid "sync the group with the reachable computers"
 msgstr "uzgodnij grupę z dostępnymi komputerami"
 
-#: homemesh/cli.py:491
+#: homemesh/cli.py:572
 msgid ""
 "reach the computers away from home: sets up Tailscale (asks for the "
 "administrator password)"
@@ -575,36 +674,78 @@ msgstr ""
 "dostęp do komputerów spoza domu: ustawia Tailscale (pyta o hasło "
 "administratora)"
 
-#: homemesh/cli.py:493
+#: homemesh/cli.py:574
 msgid "off: turns Tailscale off"
 msgstr "off: wyłącza Tailscale"
 
-#: homemesh/cli.py:495
+#: homemesh/cli.py:576
+msgid ""
+"with off: log out of Tailscale and remove it (asks for the administrator "
+"password)"
+msgstr "z off: wyloguj z Tailscale i usuń go (pyta o hasło administratora)"
+
+#: homemesh/cli.py:577
+msgid "do not ask first"
+msgstr "bez pytania"
+
+#: homemesh/cli.py:579
 msgid "rename this computer on the network"
 msgstr "zmień nazwę tego komputera w sieci"
 
-#: homemesh/cli.py:498
+#: homemesh/cli.py:582
 msgid "what other computers see: the whole home folder or chosen folders"
 msgstr "co widzą inne komputery: cały katalog domowy albo wybrane foldery"
 
 #
-#: homemesh/cli.py:501
+#: homemesh/cli.py:585
 msgid ""
 "home: the whole home folder; add/remove: chosen folders; terminal on/off: "
-"whether paired computers may run commands"
+"whether paired computers may run commands; screen on/off: whether they may "
+"look at this screen"
 msgstr ""
 "home: cały katalog domowy; add/remove: wybrane foldery; terminal on/off: czy "
-"połączone komputery mogą uruchamiać polecenia"
+"połączone komputery mogą uruchamiać polecenia; screen on/off: czy mogą "
+"oglądać ten ekran"
 
-#: homemesh/cli.py:503
-msgid "a folder, or on/off after terminal"
-msgstr "folder albo on/off po terminal"
+#: homemesh/cli.py:588
+msgid "a folder, or on/off after terminal and screen"
+msgstr "folder albo on/off po terminal i screen"
 
-#: homemesh/cli.py:504
+#: homemesh/cli.py:589
 msgid "read-only folder"
 msgstr "folder tylko do odczytu"
 
-#: homemesh/cli.py:506
+#: homemesh/cli.py:591
+msgid "show a message across the screen of a paired computer"
+msgstr "pokaż komunikat na całym ekranie połączonego komputera"
+
+#: homemesh/cli.py:592 homemesh/cli.py:599
+msgid "the computer"
+msgstr "komputer"
+
+#: homemesh/cli.py:593
+msgid "the message (or from standard input); \\n starts a new line"
+msgstr ""
+"treść komunikatu (albo ze standardowego wejścia); \\n zaczyna nowy wiersz"
+
+#: homemesh/cli.py:595
+msgid "how long it stays; 0: until someone closes it"
+msgstr "jak długo zostaje; 0: aż ktoś go zamknie"
+
+#: homemesh/cli.py:596
+#, python-brace-format
+msgid "without “from {name}”"
+msgstr "bez „od {name}”"
+
+#: homemesh/cli.py:598
+msgid "save a screenshot of a paired computer"
+msgstr "zapisz zrzut ekranu połączonego komputera"
+
+#: homemesh/cli.py:600
+msgid "the file (JPEG); the default is NAME-DATE.jpg here"
+msgstr "plik (JPEG); domyślnie NAZWA-DATA.jpg w bieżącym katalogu"
+
+#: homemesh/cli.py:602
 msgid ""
 "syncing the group, connecting computers and marking the ones that are off, "
 "from login on"
@@ -612,7 +753,7 @@ msgstr ""
 "uzgadnianie grupy, podłączanie komputerów i oznaczanie wyłączonych od "
 "zalogowania"
 
-#: homemesh/cli.py:510
+#: homemesh/cli.py:606
 msgid "leave the group and remove HomeMesh's settings"
 msgstr "opuść grupę i usuń ustawienia HomeMesh"
 
@@ -630,18 +771,19 @@ msgstr ""
 "ty. Jeśli tego nie chcesz, wyłącz to: dostęp do plików zostanie."
 
 #: homemesh/gui.py:228 homemesh/gui.py:279 homemesh/gui.py:379
-#: homemesh/gui.py:530 homemesh/gui.py:629 homemesh/gui.py:654
+#: homemesh/gui.py:537 homemesh/gui.py:636 homemesh/gui.py:661
+#: homemesh/gui.py:745 homemesh/gui.py:889
 msgid "Cancel"
 msgstr "Anuluj"
 
 #: homemesh/gui.py:260 homemesh/gui.py:262 homemesh/gui.py:361
 #: homemesh/gui.py:363 homemesh/gui.py:434 homemesh/gui.py:447
-#: homemesh/gui.py:479 homemesh/gui.py:674 homemesh/gui.py:686
+#: homemesh/gui.py:479 homemesh/gui.py:681 homemesh/gui.py:693
 msgid "Close"
 msgstr "Zamknij"
 
-#: homemesh/gui.py:263 homemesh/gui.py:526 homemesh/gui.py:1043
-#: homemesh/gui.py:1078
+#: homemesh/gui.py:263 homemesh/gui.py:526 homemesh/gui.py:1310
+#: homemesh/gui.py:1345 homemesh/gui.py:1351
 msgid "Install missing packages"
 msgstr "Zainstaluj brakujące pakiety"
 
@@ -669,7 +811,7 @@ msgstr "Zmień"
 msgid "Only lowercase letters, digits and hyphens."
 msgstr "Tylko małe litery, cyfry i myślniki."
 
-#: homemesh/gui.py:302 homemesh/gui.py:840
+#: homemesh/gui.py:302 homemesh/gui.py:1105
 msgid "Away from home"
 msgstr "Poza domem"
 
@@ -799,7 +941,7 @@ msgstr "Spróbuj ponownie"
 msgid "Local network"
 msgstr "Sieć lokalna"
 
-#: homemesh/gui.py:458 homemesh/gui.py:1084
+#: homemesh/gui.py:458 homemesh/gui.py:1362
 msgid "The local network keeps breaking"
 msgstr "Sieć lokalna się zrywa"
 
@@ -923,38 +1065,50 @@ msgstr "Dodaj folder…"
 msgid "What paired computers see"
 msgstr "Co widzą połączone komputery"
 
-#: homemesh/gui.py:531
+#: homemesh/gui.py:530 homemesh/gui.py:1353
+msgid "Let other computers see this screen"
+msgstr "Pozwól innym komputerom oglądać ten ekran"
+
+#: homemesh/gui.py:532
+msgid ""
+"Paired computers can open a view of this screen, with or without the "
+"folders. While someone looks, a notification here says who."
+msgstr ""
+"Połączone komputery mogą otworzyć podgląd tego ekranu, niezależnie od "
+"folderów. Gdy ktoś ogląda, powiadomienie na tym ekranie mówi, kto."
+
+#: homemesh/gui.py:538
 msgid "Save"
 msgstr "Zapisz"
 
-#: homemesh/gui.py:546
+#: homemesh/gui.py:553
 msgid "Read-only"
 msgstr "Tylko odczyt"
 
-#: homemesh/gui.py:549
+#: homemesh/gui.py:556
 msgid "Remove from the list"
 msgstr "Usuń z listy"
 
-#: homemesh/gui.py:567
+#: homemesh/gui.py:574
 msgid "Choose a folder to share"
 msgstr "Wybierz folder do udostępnienia"
 
-#: homemesh/gui.py:598
+#: homemesh/gui.py:605
 #, python-brace-format
 msgid "Pairing with {name}"
 msgstr "Łączenie z {name}"
 
-#: homemesh/gui.py:599
+#: homemesh/gui.py:606
 #, python-brace-format
 msgid "{name} wants to pair"
 msgstr "{name} chce się połączyć"
 
-#: homemesh/gui.py:611
+#: homemesh/gui.py:618 homemesh/gui.py:813
 #, python-brace-format
 msgid "Connecting to {name}…"
 msgstr "Łączenie z {name}…"
 
-#: homemesh/gui.py:618
+#: homemesh/gui.py:625
 msgid ""
 "Paired computers have full access to each other's home folders. Pair only "
 "your own computers."
@@ -962,7 +1116,7 @@ msgstr ""
 "Połączone komputery mają pełny dostęp do swoich katalogów domowych. Łącz "
 "tylko własne komputery."
 
-#: homemesh/gui.py:641
+#: homemesh/gui.py:648
 #, python-brace-format
 msgid ""
 "Check that {name} shows the same code. If it does, click “Matches” on both "
@@ -971,25 +1125,25 @@ msgstr ""
 "Sprawdź, czy na komputerze {name} widać ten sam kod. Jeśli tak, kliknij "
 "„Zgadza się” na obu komputerach."
 
-#: homemesh/gui.py:646
+#: homemesh/gui.py:653
 msgid "Does not match"
 msgstr "Nie zgadza się"
 
-#: homemesh/gui.py:647
+#: homemesh/gui.py:654
 msgid "Matches"
 msgstr "Zgadza się"
 
-#: homemesh/gui.py:660
+#: homemesh/gui.py:667
 #, python-brace-format
 msgid "{name} says the code matches."
 msgstr "Na komputerze {name} kod się zgadza."
 
-#: homemesh/gui.py:667
+#: homemesh/gui.py:674
 #, python-brace-format
 msgid "Paired with {name}"
 msgstr "Połączono z {name}"
 
-#: homemesh/gui.py:668
+#: homemesh/gui.py:675
 #, python-brace-format
 msgid ""
 "The home folder of {name} is now in your file manager's sidebar. The other "
@@ -998,96 +1152,238 @@ msgstr ""
 "Katalog domowy komputera {name} jest teraz w panelu bocznym menedżera "
 "plików. Pozostałe komputery z grupy dowiedzą się o nim same."
 
-#: homemesh/gui.py:675 homemesh/gui.py:730
+#: homemesh/gui.py:682 homemesh/gui.py:963
 msgid "Open"
 msgstr "Otwórz"
 
-#: homemesh/gui.py:682
+#: homemesh/gui.py:689
 msgid "Not paired"
 msgstr "Nie połączono"
 
-#: homemesh/gui.py:731
-msgid "Terminal"
-msgstr "Terminal"
+#: homemesh/gui.py:711
+msgid "Until closed"
+msgstr "Do zamknięcia"
 
-#: homemesh/gui.py:732
+#: homemesh/gui.py:713
+#, python-brace-format
+msgid "{n} s"
+msgstr "{n} s"
+
+#: homemesh/gui.py:714
+#, python-brace-format
+msgid "{n} min"
+msgstr "{n} min"
+
+#: homemesh/gui.py:721
+#, python-brace-format
+msgid "Message to {name}"
+msgstr "Komunikat dla {name}"
+
+#: homemesh/gui.py:739
+#, python-brace-format
+msgid "Show who sends it: “from {name}”"
+msgstr "Pokaż, kto wysyła: „od {name}”"
+
+#: homemesh/gui.py:742
+#, python-brace-format
+msgid "A message across the whole screen of {name}"
+msgstr "Komunikat na cały ekran komputera {name}"
+
+#: homemesh/gui.py:744
+msgid "Disappears after"
+msgstr "Zniknie po"
+
+#: homemesh/gui.py:746
+msgid "Send"
+msgstr "Wyślij"
+
+#: homemesh/gui.py:758
+#, python-brace-format
+msgid "At most {limit} characters."
+msgstr "Najwyżej {limit} znaków."
+
+#: homemesh/gui.py:774
+msgid "Sending…"
+msgstr "Wysyłanie…"
+
+#: homemesh/gui.py:787
+#, python-brace-format
+msgid ""
+"Shown on {name}. Its screen is locked, so the message waits there to be seen."
+msgstr ""
+"Pokazano na {name}. Ekran jest tam zablokowany, więc komunikat poczeka do "
+"odblokowania."
+
+#: homemesh/gui.py:796
+#, python-brace-format
+msgid "Screen of {name}"
+msgstr "Ekran: {name}"
+
+#: homemesh/gui.py:801
+msgid "Save this picture…"
+msgstr "Zapisz ten obraz…"
+
+#: homemesh/gui.py:847
+#, python-brace-format
+msgid ""
+"Changed at {time} · {width}×{height}, sent at {percent}% · {size} KB · every "
+"{seconds} s"
+msgstr ""
+"Zmiana o {time} · {width}×{height}, przesyłane w {percent}% · {size} KB · co "
+"{seconds} s"
+
+#: homemesh/gui.py:861
+msgid "Save the picture"
+msgstr "Zapisz obraz"
+
+#: homemesh/gui.py:879 homemesh/gui.py:882
+msgid "Turn access from away off?"
+msgstr "Wyłączyć dostęp spoza domu?"
+
+#: homemesh/gui.py:883
+msgid ""
+"Turn off: Tailscale stays installed and logged in, but off, also after a "
+"restart. Turning it back on here takes a moment and no password."
+msgstr ""
+"Wyłącz: Tailscale zostaje zainstalowany i zalogowany, ale wyłączony, także "
+"po ponownym uruchomieniu. Ponowne włączenie tutaj trwa chwilę i nie wymaga "
+"hasła."
+
+#: homemesh/gui.py:886
+msgid ""
+"Uninstall: HomeMesh logs this computer out of Tailscale and removes "
+"Tailscale with its service and settings. Using it again means setting it up "
+"anew, with logging in."
+msgstr ""
+"Odinstaluj: HomeMesh wyloguje ten komputer z Tailscale i usunie Tailscale "
+"razem z usługą i ustawieniami. Żeby znów z niego korzystać, trzeba go "
+"skonfigurować od nowa i się zalogować."
+
+#: homemesh/gui.py:890
+msgid "Uninstall…"
+msgstr "Odinstaluj…"
+
+#: homemesh/gui.py:891 homemesh/gui.py:1098 homemesh/gui.py:1463
+msgid "Turn off"
+msgstr "Wyłącz"
+
+#: homemesh/gui.py:903
+msgid "Uninstall Tailscale?"
+msgstr "Odinstalować Tailscale?"
+
+#: homemesh/gui.py:904
+#, python-brace-format
+msgid ""
+"This computer leaves your Tailscale account and these go: {what}. Asks for "
+"the administrator password."
+msgstr ""
+"Ten komputer zostanie wylogowany z konta Tailscale i znikną: {what}. "
+"Potrzebne będzie hasło administratora."
+
+#: homemesh/gui.py:906
+msgid "Uninstall"
+msgstr "Odinstaluj"
+
+#: homemesh/gui.py:955 homemesh/gui.py:957
+msgid "Connect at login"
+msgstr "Podłączaj po zalogowaniu"
+
+#: homemesh/gui.py:968
 #, python-brace-format
 msgid "A command line on {name}"
 msgstr "Wiersz poleceń na {name}"
 
-#: homemesh/gui.py:736
+#: homemesh/gui.py:968
+msgid "Terminal"
+msgstr "Terminal"
+
+#: homemesh/gui.py:972
 msgid "More"
 msgstr "Więcej"
 
-#: homemesh/gui.py:739
-msgid "Connect at login"
-msgstr "Podłączaj po zalogowaniu"
+#: homemesh/gui.py:982
+msgid "Send a message…"
+msgstr "Wyślij komunikat…"
 
-#: homemesh/gui.py:741
+#: homemesh/gui.py:983
+msgid "Show the screen…"
+msgstr "Pokaż ekran…"
+
+#: homemesh/gui.py:984
 msgid "Remove from the group…"
 msgstr "Usuń z grupy…"
 
-#: homemesh/gui.py:755
+#: homemesh/gui.py:994
+msgid "Turn on “At login” above first."
+msgstr "Najpierw włącz „Po zalogowaniu” powyżej."
+
+#: homemesh/gui.py:1008
+#, python-brace-format
+msgid "{name} is not reachable now."
+msgstr "Komputer {name} jest teraz nieosiągalny."
+
+#: homemesh/gui.py:1014
+#, python-brace-format
+msgid "{name} does not show its screen to other computers."
+msgstr "Komputer {name} nie pokazuje swojego ekranu innym komputerom."
+
+#: homemesh/gui.py:1018
 msgid "checking…"
 msgstr "sprawdzam…"
 
-#: homemesh/gui.py:759
+#: homemesh/gui.py:1022
 msgid "reachable on the local network"
 msgstr "dostępny w sieci lokalnej"
 
-#: homemesh/gui.py:761
+#: homemesh/gui.py:1024
 msgid "reachable through VPN"
 msgstr "dostępny przez VPN"
 
-#: homemesh/gui.py:771
+#: homemesh/gui.py:1034
 msgid "ready to pair"
 msgstr "gotowy do połączenia"
 
-#: homemesh/gui.py:771
+#: homemesh/gui.py:1034
 msgid "sharing is off"
 msgstr "udostępnianie wyłączone"
 
-#: homemesh/gui.py:776
+#: homemesh/gui.py:1039
 msgid "Connect"
 msgstr "Połącz"
 
-#: homemesh/gui.py:805
+#: homemesh/gui.py:1070
 msgid "Sync the group now"
 msgstr "Uzgodnij grupę teraz"
 
-#: homemesh/gui.py:806
+#: homemesh/gui.py:1071
 msgid "About"
 msgstr "O programie"
 
-#: homemesh/gui.py:808
+#: homemesh/gui.py:1073
 msgid "Menu"
 msgstr "Menu"
 
-#: homemesh/gui.py:815 homemesh/gui.py:1500
+#: homemesh/gui.py:1080 homemesh/gui.py:1843
 msgid "Sharing"
 msgstr "Udostępnianie"
 
-#: homemesh/gui.py:829
+#: homemesh/gui.py:1094
 msgid "What other computers see"
 msgstr "Co widzą inne komputery"
 
-#: homemesh/gui.py:833 homemesh/gui.py:1181 homemesh/gui.py:1227
-msgid "Turn off"
-msgstr "Wyłącz"
-
-#: homemesh/gui.py:835
+#: homemesh/gui.py:1100
 msgid "Change…"
 msgstr "Zmień…"
 
-#: homemesh/gui.py:847
+#: homemesh/gui.py:1112
 msgid "How does it work?"
 msgstr "Jak to działa?"
 
-#: homemesh/gui.py:853
+#: homemesh/gui.py:1118
 msgid "At login"
 msgstr "Po zalogowaniu"
 
-#: homemesh/gui.py:854
+#: homemesh/gui.py:1119
 msgid ""
 "Sync the group, connect the computers marked “Connect at login” and keep the "
 "ones that are off marked “(off)” in the file manager. Sharing works without "
@@ -1097,54 +1393,64 @@ msgstr ""
 "wyłączone oznaczaj w menedżerze plików dopiskiem „(off)”. Udostępnianie "
 "działa także bez tego."
 
-#: homemesh/gui.py:867
+#: homemesh/gui.py:1132
 msgid "None yet. Pair with a computer from the list below."
 msgstr "Jeszcze żadnego. Połącz się z komputerem z listy poniżej."
 
-#: homemesh/gui.py:872
+#: homemesh/gui.py:1137
 msgid "Looking for computers with HomeMesh open on this network…"
 msgstr "Szukam komputerów z otwartym HomeMesh w tej sieci…"
 
-#: homemesh/gui.py:879
+#: homemesh/gui.py:1144
 msgid "This computer"
 msgstr "Ten komputer"
 
-#: homemesh/gui.py:880
+#: homemesh/gui.py:1145
 msgid "Paired computers"
 msgstr "Połączone komputery"
 
-#: homemesh/gui.py:881
+#: homemesh/gui.py:1146
 msgid "Nearby"
 msgstr "W pobliżu"
 
-#: homemesh/gui.py:916
+#: homemesh/gui.py:1181
 #, python-brace-format
 msgid "Cannot accept pairing requests: {error}"
 msgstr "Nie mogę przyjmować połączeń: {error}"
 
-#: homemesh/gui.py:920
+#: homemesh/gui.py:1185
 #, python-brace-format
 msgid "Cannot look for computers on the network: {error}"
 msgstr "Nie mogę szukać komputerów w sieci: {error}"
 
-#: homemesh/gui.py:991
+#: homemesh/gui.py:1256
 msgid "Sharing is off. Other computers have no access here."
 msgstr "Udostępnianie wyłączone. Inne komputery nie mają tu dostępu."
 
-#: homemesh/gui.py:993
+#: homemesh/gui.py:1258
 msgid "Sharing is on, but the SSH server is not running."
 msgstr "Udostępnianie włączone, ale serwer SSH nie działa."
 
-#: homemesh/gui.py:995
+#: homemesh/gui.py:1260
 #, python-brace-format
 msgid "Sharing is on. Other computers see it as {name}.local."
 msgstr "Udostępnianie włączone. Inne komputery widzą go jako {name}.local."
 
-#: homemesh/gui.py:1002
+#: homemesh/gui.py:1264
+msgid "Paired computers can look at this screen; a notification here says who."
+msgstr ""
+"Połączone komputery mogą oglądać ten ekran; powiadomienie mówi, który ogląda."
+
+#
+#: homemesh/gui.py:1265
+msgid "Paired computers cannot look at this screen."
+msgstr "Połączone komputery nie mogą oglądać tego ekranu."
+
+#: homemesh/gui.py:1269
 msgid "Turning Tailscale off…"
 msgstr "Wyłączam Tailscale…"
 
-#: homemesh/gui.py:1004
+#: homemesh/gui.py:1271
 #, python-brace-format
 msgid ""
 "Reachable through {vpn}. Paired computers that also have a VPN can open this "
@@ -1153,7 +1459,7 @@ msgstr ""
 "Dostępny przez {vpn}. Połączone komputery, które też mają VPN, otworzą ten "
 "komputer także spoza domu."
 
-#: homemesh/gui.py:1007
+#: homemesh/gui.py:1274
 msgid ""
 "Only on the local network. HomeMesh can set up Tailscale, so that your "
 "computers reach each other from anywhere."
@@ -1161,16 +1467,16 @@ msgstr ""
 "Tylko w sieci lokalnej. HomeMesh może ustawić Tailscale, żeby komputery "
 "łączyły się ze sobą z każdego miejsca."
 
-#: homemesh/gui.py:1011
+#: homemesh/gui.py:1278
 #, python-brace-format
 msgid "Turn {vpn} off where you set it up."
 msgstr "{vpn} wyłączysz tam, gdzie go ustawiono."
 
-#: homemesh/gui.py:1033
+#: homemesh/gui.py:1300
 msgid "Installing packages…"
 msgstr "Instaluję pakiety…"
 
-#: homemesh/gui.py:1034
+#: homemesh/gui.py:1301
 msgid ""
 "If a window asks for the administrator password, enter it. Installing can "
 "take a minute."
@@ -1178,21 +1484,21 @@ msgstr ""
 "Jeśli pojawi się okno z prośbą o hasło administratora, wpisz je. Instalacja "
 "może potrwać minutę."
 
-#: homemesh/gui.py:1037
+#: homemesh/gui.py:1304
 msgid "One moment…"
 msgstr "Chwileczkę…"
 
-#: homemesh/gui.py:1038
+#: homemesh/gui.py:1305
 msgid ""
 "Changing settings. If a window asks for the administrator password, enter it."
 msgstr ""
 "Zmieniam ustawienia. Jeśli pojawi się okno z hasłem administratora, wpisz je."
 
-#: homemesh/gui.py:1040
+#: homemesh/gui.py:1307
 msgid "Some needed packages are missing"
 msgstr "Brakuje potrzebnych pakietów"
 
-#: homemesh/gui.py:1041
+#: homemesh/gui.py:1308
 #, python-brace-format
 msgid ""
 "Missing: {packages}. HomeMesh can install them and turn sharing on. You will "
@@ -1201,11 +1507,11 @@ msgstr ""
 "Brakuje: {packages}. HomeMesh może je zainstalować i włączyć udostępnianie. "
 "Zapyta o hasło administratora."
 
-#: homemesh/gui.py:1045
+#: homemesh/gui.py:1312
 msgid "Step 1 of 3: turn sharing on"
 msgstr "Krok 1 z 3: włącz udostępnianie"
 
-#: homemesh/gui.py:1046
+#: homemesh/gui.py:1313
 msgid ""
 "This lets your other computers open this computer's home folder. You will be "
 "asked for the administrator password."
@@ -1213,52 +1519,52 @@ msgstr ""
 "Dzięki temu inne twoje komputery będą mogły otworzyć katalog domowy tego "
 "komputera. Komputer zapyta o hasło administratora."
 
-#: homemesh/gui.py:1047
+#: homemesh/gui.py:1314
 msgid "Turn on"
 msgstr "Włącz"
 
-#: homemesh/gui.py:1049
+#: homemesh/gui.py:1316
 msgid "The SSH server is not running"
 msgstr "Serwer SSH nie działa"
 
-#: homemesh/gui.py:1050 homemesh/gui.py:1055
+#: homemesh/gui.py:1317 homemesh/gui.py:1322
 msgid "Fix"
 msgstr "Napraw"
 
-#: homemesh/gui.py:1050
+#: homemesh/gui.py:1317
 msgid "Without it, other computers cannot open this computer."
 msgstr "Bez niego inne komputery nie otworzą tego komputera."
 
-#: homemesh/gui.py:1052
+#: homemesh/gui.py:1319
 msgid "Other computers cannot find this one by name"
 msgstr "Inne komputery nie znajdą tego po nazwie"
 
-#: homemesh/gui.py:1054
+#: homemesh/gui.py:1321
 #, python-brace-format
 msgid "mDNS, which answers to {name}.local, is missing or turned off."
 msgstr ""
 "mDNS, które odpowiada na nazwę {name}.local, nie jest zainstalowane albo "
 "jest wyłączone."
 
-#: homemesh/gui.py:1057
+#: homemesh/gui.py:1324
 #, python-brace-format
 msgid "Two computers are called “{name}”"
 msgstr "Dwa komputery nazywają się „{name}”"
 
-#: homemesh/gui.py:1058
+#: homemesh/gui.py:1325
 msgid ""
 "Computers on a network need different names. Give this one another name."
 msgstr "Komputery w sieci muszą mieć różne nazwy. Nadaj temu komputerowi inną."
 
-#: homemesh/gui.py:1059
+#: homemesh/gui.py:1326
 msgid "Rename"
 msgstr "Zmień nazwę"
 
-#: homemesh/gui.py:1061
+#: homemesh/gui.py:1328
 msgid "Step 3 of 3: pair the computers"
 msgstr "Krok 3 z 3: połącz komputery"
 
-#: homemesh/gui.py:1062
+#: homemesh/gui.py:1329
 msgid ""
 "Click “Connect” next to a computer below and compare the codes on both "
 "screens."
@@ -1266,20 +1572,20 @@ msgstr ""
 "Kliknij „Połącz” przy nazwie komputera poniżej i porównaj kody na obu "
 "ekranach."
 
-#: homemesh/gui.py:1064
+#: homemesh/gui.py:1331
 msgid "Step 2 of 3: enable sharing on the other computer"
 msgstr "Krok 2 z 3: włącz udostępnianie na drugim komputerze"
 
-#: homemesh/gui.py:1065
+#: homemesh/gui.py:1332
 #, python-brace-format
 msgid "On {name}, click “Turn on” in HomeMesh."
 msgstr "Na komputerze {name} kliknij „Włącz” w HomeMesh."
 
-#: homemesh/gui.py:1067
+#: homemesh/gui.py:1334
 msgid "Step 2 of 3: open HomeMesh on the other computer"
 msgstr "Krok 2 z 3: otwórz HomeMesh na drugim komputerze"
 
-#: homemesh/gui.py:1068
+#: homemesh/gui.py:1335
 msgid ""
 "Install and start HomeMesh on another computer on the same network. It will "
 "appear below, under “Nearby”."
@@ -1287,19 +1593,19 @@ msgstr ""
 "Zainstaluj i uruchom HomeMesh na innym komputerze w tej samej sieci. Pojawi "
 "się poniżej, w sekcji „W pobliżu”."
 
-#: homemesh/gui.py:1071
+#: homemesh/gui.py:1338
 msgid "Log out and back in"
 msgstr "Wyloguj się i zaloguj ponownie"
 
-#: homemesh/gui.py:1072
+#: homemesh/gui.py:1339
 msgid "After that, your file manager can open the paired computers."
 msgstr "Potem menedżer plików otworzy połączone komputery."
 
-#: homemesh/gui.py:1074
+#: homemesh/gui.py:1341
 msgid "Your file manager cannot open the paired computers"
 msgstr "Menedżer plików nie otworzy połączonych komputerów"
 
-#: homemesh/gui.py:1076
+#: homemesh/gui.py:1343
 #, python-brace-format
 msgid ""
 "Missing: {packages}. HomeMesh can install it. You will be asked for the "
@@ -1308,31 +1614,57 @@ msgstr ""
 "Brakuje: {packages}. HomeMesh może to zainstalować. Zapyta o hasło "
 "administratora."
 
-#: homemesh/gui.py:1080
+#: homemesh/gui.py:1347
+msgid "Other computers cannot look at this screen yet"
+msgstr "Inne komputery nie mogą jeszcze oglądać tego ekranu"
+
+#: homemesh/gui.py:1348
+#, python-brace-format
+msgid ""
+"Missing: {packages}. HomeMesh can install it. You will be asked for the "
+"administrator password. Or turn the screen off under “What other computers "
+"see”."
+msgstr ""
+"Brakuje: {packages}. HomeMesh może to zainstalować; poprosi o hasło "
+"administratora. Albo wyłącz ekran w „Co widzą inne komputery”."
+
+#: homemesh/gui.py:1354
+msgid ""
+"This desktop asks once: choose the screen and allow it, with “Remember” on. "
+"While someone looks, a notification here says who."
+msgstr ""
+"Ten pulpit pyta raz: wybierz ekran i zezwól, z włączonym „Zapamiętaj”. Gdy "
+"ktoś ogląda, powiadomienie mówi, kto."
+
+#: homemesh/gui.py:1356
+msgid "Allow…"
+msgstr "Zezwól…"
+
+#: homemesh/gui.py:1358
 msgid "Another computer is nearby"
 msgstr "W pobliżu jest kolejny komputer"
 
-#: homemesh/gui.py:1081
+#: homemesh/gui.py:1359
 #, python-brace-format
 msgid "Click “Connect” to add {name} to the group."
 msgstr "Kliknij „Połącz”, żeby dołączyć {name} do grupy."
 
-#: homemesh/gui.py:1085
+#: homemesh/gui.py:1363
 #, python-brace-format
 msgid "So connections to {names} go through {vpn} first, which survives it."
 msgstr ""
 "Dlatego HomeMesh łączy najpierw przez {vpn}, które to wytrzymuje (dotyczy: "
 "{names})."
 
-#: homemesh/gui.py:1087
+#: homemesh/gui.py:1365
 msgid "What helps…"
 msgstr "Co pomaga…"
 
-#: homemesh/gui.py:1089
+#: homemesh/gui.py:1367
 msgid "All set"
 msgstr "Gotowe"
 
-#: homemesh/gui.py:1090
+#: homemesh/gui.py:1368
 msgid ""
 "Paired computers are in your file manager's sidebar. A new computer only "
 "needs pairing with one of them: the others learn about it by themselves."
@@ -1340,28 +1672,28 @@ msgstr ""
 "Połączone komputery są w panelu bocznym menedżera plików. Nowy komputer "
 "wystarczy połączyć z dowolnym z nich: pozostałe dowiedzą się o nim same."
 
-#: homemesh/gui.py:1092
+#: homemesh/gui.py:1370
 msgid "Computers that are off are marked “(off)” there."
 msgstr "Wyłączone mają tam dopisek „(off)”."
 
-#: homemesh/gui.py:1151
+#: homemesh/gui.py:1433
 msgid "Already syncing…"
 msgstr "Już uzgadniam…"
 
-#: homemesh/gui.py:1151
+#: homemesh/gui.py:1433
 msgid "No paired computers."
 msgstr "Brak połączonych komputerów."
 
-#: homemesh/gui.py:1165
+#: homemesh/gui.py:1447
 #, python-brace-format
 msgid "Synced with {n} of {total} computers."
 msgstr "Uzgodniono z {n} z {total} komputerów."
 
-#: homemesh/gui.py:1178
+#: homemesh/gui.py:1460
 msgid "Turn sharing off?"
 msgstr "Wyłączyć udostępnianie?"
 
-#: homemesh/gui.py:1179
+#: homemesh/gui.py:1461
 msgid ""
 "Paired computers lose access to this computer. The group stays: turn sharing "
 "back on and everything works as before."
@@ -1369,101 +1701,107 @@ msgstr ""
 "Połączone komputery stracą dostęp do tego komputera. Grupa zostaje: po "
 "ponownym włączeniu wszystko zadziała jak wcześniej."
 
-#: homemesh/gui.py:1186 homemesh/gui.py:1189
+#: homemesh/gui.py:1468 homemesh/gui.py:1471
 msgid "Sharing is on."
 msgstr "Udostępnianie włączone."
 
-#: homemesh/gui.py:1224
-msgid "Turn access from away off?"
-msgstr "Wyłączyć dostęp spoza domu?"
+#: homemesh/gui.py:1496
+msgid "Other computers can now look at this screen."
+msgstr "Inne komputery mogą już oglądać ten ekran."
 
-#: homemesh/gui.py:1225
-msgid ""
-"HomeMesh turns Tailscale off on this computer, so paired computers reach it "
-"only on the local network. Turn it back on here at any time, without logging "
-"in again."
+#: homemesh/gui.py:1498
+msgid "Not allowed. Other computers cannot look at this screen."
+msgstr "Nie zezwolono. Inne komputery nie mogą oglądać tego ekranu."
+
+#: homemesh/gui.py:1500
+msgid "Allowed only this once: turn on “Remember” in that window. Try again."
 msgstr ""
-"HomeMesh wyłączy Tailscale na tym komputerze, więc połączone komputery dotrą "
-"do niego tylko w sieci lokalnej. Włączysz go tu z powrotem w każdej chwili, "
-"bez ponownego logowania."
+"Zezwolono tylko ten raz: włącz „Zapamiętaj” w tamtym oknie i spróbuj "
+"ponownie."
 
-#: homemesh/gui.py:1244
+#: homemesh/gui.py:1502
+#, python-brace-format
+msgid "Could not ask: {error}"
+msgstr "Nie udało się zapytać: {error}"
+
+#: homemesh/gui.py:1557
 msgid "Access from away is off."
 msgstr "Dostęp spoza domu wyłączony."
 
-#: homemesh/gui.py:1259
+#: homemesh/gui.py:1585
 msgid "Saved. Other computers have to open this computer again."
 msgstr "Zapisano. Inne komputery muszą otworzyć ten komputer ponownie."
 
-#: homemesh/gui.py:1261
+#: homemesh/gui.py:1587
 msgid "Saved."
 msgstr "Zapisano."
 
-#: homemesh/gui.py:1288 homemesh/tailscale.py:120 homemesh/tailscale.py:179
+#: homemesh/gui.py:1615 homemesh/tailscale.py:125 homemesh/tailscale.py:184
+#: homemesh/tailscale.py:204
 msgid "Not everything worked"
 msgstr "Nie wszystko się udało"
 
-#: homemesh/gui.py:1291
+#: homemesh/gui.py:1618
 msgid "That did not work."
 msgstr "Nie udało się."
 
-#: homemesh/gui.py:1306
+#: homemesh/gui.py:1633
 msgid "Already pairing with another computer."
 msgstr "Trwa już łączenie z innym komputerem."
 
-#: homemesh/gui.py:1359
+#: homemesh/gui.py:1702
 msgid ""
 "No terminal program found. Install one, for example Konsole or GNOME Console."
 msgstr ""
 "Nie znaleziono programu terminala. Zainstaluj jakiś, na przykład Konsole "
 "albo Konsolę GNOME."
 
-#: homemesh/gui.py:1367
+#: homemesh/gui.py:1710
 #, python-brace-format
 msgid "Could not open a terminal: {error}"
 msgstr "Nie udało się otworzyć terminala: {error}"
 
-#: homemesh/gui.py:1369
+#: homemesh/gui.py:1712
 #, python-brace-format
 msgid "Opening a terminal on {name}…"
 msgstr "Otwieram terminal na {name}…"
 
-#: homemesh/gui.py:1376
+#: homemesh/gui.py:1719
 #, python-brace-format
 msgid "Opening {name}…"
 msgstr "Otwieram {name}…"
 
-#: homemesh/gui.py:1390
+#: homemesh/gui.py:1733
 #, python-brace-format
 msgid "Could not open {name}: {error}"
 msgstr "Nie udało się otworzyć {name}: {error}"
 
-#: homemesh/gui.py:1436
+#: homemesh/gui.py:1779
 #, python-brace-format
 msgid "No file manager could open {uri}."
 msgstr "Żaden menedżer plików nie otworzył {uri}."
 
-#: homemesh/gui.py:1443
+#: homemesh/gui.py:1786
 #, python-brace-format
 msgid "{name} will be connected at login."
 msgstr "{name} będzie podłączany po zalogowaniu."
 
-#: homemesh/gui.py:1444
+#: homemesh/gui.py:1787
 #, python-brace-format
 msgid "{name} will not be connected at login."
 msgstr "{name} nie będzie podłączany po zalogowaniu."
 
-#: homemesh/gui.py:1457
+#: homemesh/gui.py:1800
 #, python-brace-format
 msgid "Removed {name} from the group."
 msgstr "Usunięto {name} z grupy."
 
-#: homemesh/gui.py:1459
+#: homemesh/gui.py:1802
 #, python-brace-format
 msgid "Remove {name} from the group?"
 msgstr "Usunąć {name} z grupy?"
 
-#: homemesh/gui.py:1460
+#: homemesh/gui.py:1803
 #, python-brace-format
 msgid ""
 "{name} loses access to this computer, and the other computers in the group "
@@ -1472,13 +1810,50 @@ msgstr ""
 "Komputer {name} straci dostęp do tego komputera, a pozostałe komputery w "
 "grupie dowiedzą się o tym przy najbliższym uzgadnianiu."
 
-#: homemesh/gui.py:1462
+#: homemesh/gui.py:1805
 msgid "Remove"
 msgstr "Usuń"
 
-#: homemesh/gui.py:1589
+#: homemesh/gui.py:1932
 msgid "The home folders of your computers in your file manager."
 msgstr "Katalogi domowe twoich komputerów w menedżerze plików."
+
+#: homemesh/message.py:54 homemesh/screen.py:606
+#, python-brace-format
+msgid "{name} did not answer."
+msgstr "Komputer {name} nie odpowiedział."
+
+#: homemesh/message.py:63 homemesh/screen.py:577
+#, python-brace-format
+msgid "Nobody is logged in to a desktop on {name}."
+msgstr "Na {name} nikt nie jest zalogowany do pulpitu."
+
+#: homemesh/message.py:64
+#, python-brace-format
+msgid "{name} did not take the message."
+msgstr "Komputer {name} nie przyjął komunikatu."
+
+#: homemesh/notice.py:79
+msgid "Message"
+msgstr "Komunikat"
+
+#: homemesh/notice.py:91
+#, python-brace-format
+msgid "from {name}"
+msgstr "od {name}"
+
+#: homemesh/notice.py:128
+msgid "Click or press Esc to close"
+msgstr "Kliknij albo naciśnij Esc, aby zamknąć"
+
+#: homemesh/notice.py:132
+msgid "The countdown starts when the screen is unlocked"
+msgstr "Odliczanie ruszy po odblokowaniu ekranu"
+
+#: homemesh/notice.py:134
+#, python-brace-format
+msgid "Disappears in {seconds} s"
+msgstr "Zniknie za {seconds} s"
 
 #: homemesh/pairing.py:38
 msgid "Enable sharing on this computer first."
@@ -1501,8 +1876,8 @@ msgstr ""
 "Na komputerze {name} kliknięto „Nie zgadza się”. Jeśli kody były różne, ktoś "
 "mógł podszyć się pod któryś komputer."
 
-#: homemesh/pairing.py:59 homemesh/proto.py:195 homemesh/tailscale.py:98
-#: homemesh/tailscale.py:103
+#: homemesh/pairing.py:59 homemesh/proto.py:195 homemesh/tailscale.py:103
+#: homemesh/tailscale.py:108
 msgid "Cancelled."
 msgstr "Anulowano."
 
@@ -1562,12 +1937,84 @@ msgstr ""
 "Dane od drugiego komputera się nie zgadzają: ktoś mógł się pod niego "
 "podszyć. Przerwano."
 
-#: homemesh/share.py:165
+#: homemesh/remote.py:30
+#, python-brace-format
+msgid "{name} has an older HomeMesh ({version}). Update it there first."
+msgstr ""
+"Na {name} jest starszy HomeMesh ({version}). Najpierw go tam zaktualizuj."
+
+#: homemesh/remote.py:39
+#, python-brace-format
+msgid "{name} is not reachable: {error}"
+msgstr "Komputer {name} jest nieosiągalny: {error}"
+
+#: homemesh/remote.py:43
+#, python-brace-format
+msgid "{name} answered with error {code}."
+msgstr "Komputer {name} odpowiedział błędem {code}."
+
+#: homemesh/screen.py:278
+#, python-brace-format
+msgid "{name} is looking at this screen"
+msgstr "{name} ogląda ten ekran"
+
+#: homemesh/screen.py:279
+msgid "Another computer is looking at this screen"
+msgstr "Inny komputer ogląda ten ekran"
+
+#: homemesh/screen.py:280
+msgid ""
+"Through HomeMesh. It stops when they close the window; you can turn it off "
+"in HomeMesh under “What other computers see”."
+msgstr ""
+"Przez HomeMesh. Skończy się, gdy tamten komputer zamknie okno; wyłączyć to "
+"można w HomeMesh, w „Co widzą inne komputery”."
+
+#: homemesh/screen.py:517
+#, python-brace-format
+msgid "The picture from {name} is damaged."
+msgstr "Obraz z {name} jest uszkodzony."
+
+#: homemesh/screen.py:545 homemesh/screen.py:549
+#, python-brace-format
+msgid "The answer from {name} is damaged."
+msgstr "Odpowiedź z {name} jest uszkodzona."
+
+#: homemesh/screen.py:574
+#, python-brace-format
+msgid ""
+"{name} does not let other computers see its screen. This can be changed "
+"there, in HomeMesh under “What other computers see”."
+msgstr ""
+"Komputer {name} nie pozwala oglądać swojego ekranu. Można to zmienić tam, w "
+"HomeMesh w „Co widzą inne komputery”."
+
+#: homemesh/screen.py:579
+#, python-brace-format
+msgid ""
+"{name} lacks {packages} for screenshots. Open HomeMesh there and click "
+"“Install missing packages”."
+msgstr ""
+"Na {name} brakuje {packages} do zrzutów ekranu. Otwórz tam HomeMesh i "
+"kliknij „Zainstaluj brakujące pakiety”."
+
+#: homemesh/screen.py:582
+#, python-brace-format
+msgid "{name} has to allow it once: open HomeMesh there and click “Allow…”."
+msgstr ""
+"Na {name} trzeba raz na to zezwolić: otwórz tam HomeMesh i kliknij „Zezwól…”."
+
+#: homemesh/screen.py:584
+#, python-brace-format
+msgid "{name} could not take a screenshot: {error}"
+msgstr "Komputer {name} nie mógł zrobić zrzutu ekranu: {error}"
+
+#: homemesh/share.py:176
 msgid "HomeMesh: the bubblewrap package is missing, so nothing is shared.\n"
 msgstr "HomeMesh: brak pakietu bubblewrap, więc nic nie jest udostępniane.\n"
 
 #
-#: homemesh/share.py:171
+#: homemesh/share.py:182
 msgid ""
 "HomeMesh: this computer shares files only; the terminal is off in its "
 "HomeMesh settings.\n"
@@ -1575,28 +2022,28 @@ msgstr ""
 "HomeMesh: ten komputer udostępnia tylko pliki; terminal jest wyłączony w "
 "jego ustawieniach HomeMesh.\n"
 
-#: homemesh/share.py:174
+#: homemesh/share.py:185
 msgid "HomeMesh: this computer shares only chosen folders, over SFTP.\n"
 msgstr "HomeMesh: ten komputer udostępnia tylko wybrane foldery, przez SFTP.\n"
 
-#: homemesh/share.py:181
+#: homemesh/share.py:192
 msgid "The whole home folder, and running commands (terminal)"
 msgstr "Cały katalog domowy oraz uruchamianie poleceń (terminal)"
 
 #
-#: homemesh/share.py:182
+#: homemesh/share.py:193
 msgid "The whole home folder, files only (no terminal)"
 msgstr "Cały katalog domowy, tylko pliki (bez terminala)"
 
-#: homemesh/share.py:184
+#: homemesh/share.py:195
 msgid "Nothing (no folder chosen)"
 msgstr "Nic (żaden folder nie jest wybrany)"
 
-#: homemesh/share.py:188
+#: homemesh/share.py:199
 msgid "read-only"
 msgstr "tylko odczyt"
 
-#: homemesh/share.py:188
+#: homemesh/share.py:199
 msgid "read-write"
 msgstr "odczyt i zapis"
 
@@ -1604,12 +2051,16 @@ msgstr "odczyt i zapis"
 msgid "SSH server (openssh)"
 msgstr "serwer SSH (openssh)"
 
-#: homemesh/system.py:201
+#: homemesh/system.py:90
+msgid "GStreamer with PipeWire"
+msgstr "GStreamer z PipeWire"
+
+#: homemesh/system.py:202
 msgid ""
 "pkexec is missing (polkit package). In a terminal run: sudo homemesh enable"
 msgstr "Brak pkexec (pakiet polkit). Uruchom w terminalu: sudo homemesh enable"
 
-#: homemesh/system.py:218
+#: homemesh/system.py:219
 #, python-brace-format
 msgid ""
 "No window to ask for the administrator password (polkit agent). In a "
@@ -1618,22 +2069,56 @@ msgstr ""
 "Brak okna logowania administratora (agenta polkit). Uruchom w terminalu: "
 "sudo homemesh {cmd}"
 
-#: homemesh/system.py:221
+#: homemesh/system.py:222
 msgid "Administrator permission was not given."
 msgstr "Nie udzielono uprawnień administratora."
 
-#: homemesh/tailscale.py:110
+#: homemesh/tailscale.py:115
 msgid "Tailscale did not connect."
 msgstr "Tailscale się nie połączył."
 
-#: homemesh/tailscale.py:125
+#: homemesh/tailscale.py:130
 msgid "Tailscale is not installed."
 msgstr "Tailscale nie jest zainstalowany."
 
-#: homemesh/tailscale.py:182
+#: homemesh/tailscale.py:187
 msgid "Tailscale did not turn off."
 msgstr "Tailscale się nie wyłączył."
+
+#: homemesh/tailscale.py:215
+msgid "the programs tailscale and tailscaled in /usr/local/bin"
+msgstr "programy tailscale i tailscaled w /usr/local/bin"
+
+#: homemesh/tailscale.py:218
+#, python-brace-format
+msgid "the tailscale package ({tool})"
+msgstr "pakiet tailscale ({tool})"
+
+#: homemesh/tailscale.py:219
+msgid "the tailscale package"
+msgstr "pakiet tailscale"
+
+#: homemesh/tailscale.py:221
+msgid "Tailscale's package source"
+msgstr "źródło pakietów Tailscale"
+
+#: homemesh/tailscale.py:222
+msgid "its settings in /var/lib/tailscale"
+msgstr "jego ustawienia w /var/lib/tailscale"
+
+#: homemesh/tailscale.py:222
+msgid "the tailscaled service"
+msgstr "usługa tailscaled"
 
 #: homemesh/terminal.py:134
 msgid "Press Enter to close this window."
 msgstr "Naciśnij Enter, żeby zamknąć to okno."
+
+#~ msgid ""
+#~ "HomeMesh turns Tailscale off on this computer, so paired computers reach "
+#~ "it only on the local network. Turn it back on here at any time, without "
+#~ "logging in again."
+#~ msgstr ""
+#~ "HomeMesh wyłączy Tailscale na tym komputerze, więc połączone komputery "
+#~ "dotrą do niego tylko w sieci lokalnej. Włączysz go tu z powrotem w każdej "
+#~ "chwili, bez ponownego logowania."

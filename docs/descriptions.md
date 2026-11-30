@@ -67,6 +67,13 @@ sandbox. Whatever is missing is installed with one button.
 - **A terminal on the other computer**: one click logs in to it in your own
   terminal program. On by default with the whole home folder, under a red
   warning with *Turn off* right in the window.
+- **A message across the screen**: your text in large letters across the
+  whole screen of another computer, for seconds or until someone clicks;
+  “from laptop” underneath if you like. Waits while that screen is locked.
+- **A look at the screen**: a live view of another computer's screen,
+  picture by picture and only when something changed, fitted to the network;
+  a notification there says who is looking, and each computer can turn it
+  off. Works on X11, wlroots compositors, KDE Plasma and GNOME.
 - **Away from home**: sets up Tailscale with one click (install, service and
   login, no commands, with or without systemd) and also works with NetBird,
   ZeroTier, Yggdrasil, Nebula or WireGuard; each connection uses the local
@@ -173,6 +180,13 @@ do odczytu, podawane z piaskownicy. Czego brakuje, instaluje jeden przycisk.
 - **Terminal na drugim komputerze**: jedno kliknięcie loguje do niego w twoim
   programie terminala. Domyślnie włączony przy całym katalogu domowym, pod
   czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie.
+- **Komunikat na cały ekran**: twój tekst dużymi literami na całym ekranie
+  drugiego komputera, przez kilka sekund albo aż ktoś kliknie; pod spodem,
+  jeśli chcesz, „od laptop”. Czeka, gdy tamten ekran jest zablokowany.
+- **Podgląd ekranu**: ekran drugiego komputera na żywo, obraz po obrazie i
+  tylko po zmianie, dopasowany do sieci; powiadomienie tam mówi, kto ogląda,
+  a każdy komputer może to wyłączyć. Działa w X11, kompozytorach wlroots, KDE
+  Plasma i GNOME.
 - **Poza domem**: ustawia Tailscale jednym kliknięciem (instalacja, usługa i
   logowanie, bez poleceń, z systemd i bez niego), działa też z NetBird,
   ZeroTier, Yggdrasil, Nebula albo WireGuard; każde połączenie idzie przez

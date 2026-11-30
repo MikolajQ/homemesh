@@ -27,7 +27,7 @@ ID_RE = re.compile(r"^[0-9a-f]{32}\Z")
 USER_RE = re.compile(r"^[a-z_][a-z0-9_.-]{0,31}\Z")
 IPV4_RE = re.compile(r"^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}\Z")
 CARD_FIELDS = ("id", "name", "user", "home", "userkey", "hostkey", "port", "updated",
-               "version", "address", "vpn", "shell")
+               "version", "address", "vpn", "shell", "screen")
 
 
 def new_state():
@@ -35,7 +35,7 @@ def new_state():
     # and neither do "via", "added", "automount" and "breaks" of the peers.
     return {"format": FORMAT, "id": uuid.uuid4().hex, "self": {"hash": None, "updated": 0},
             "peers": {}, "removed": {}, "bookmarks": [], "kde": [],
-            "share": {"mode": "home", "folders": [], "shell": True}, "login": True}
+            "share": {"mode": "home", "folders": [], "shell": True, "screen": True}, "login": True}
 
 
 def load():
@@ -87,6 +87,9 @@ def own_card(st, bump=False):
     from . import share  # share imports this module
     # Whether the others may open a terminal here: they show the button by it.
     card["shell"] = share.allows_commands(share.current(st))
+    # Whether they may look at this screen; its being there at all says that
+    # this HomeMesh takes messages and shows its screen (0.9.0 and later).
+    card["screen"] = share.current(st)["screen"]
     mine = st["self"]
     tunnels = vpn.remember(mine.get("vpn") or [])
     if tunnels:
@@ -151,6 +154,8 @@ def validate_card(card):
         out["vpn"] = vpn.validate(card["vpn"])
     if isinstance(card.get("shell"), bool):  # missing before 0.8.0
         out["shell"] = card["shell"]
+    if isinstance(card.get("screen"), bool):  # missing before 0.9.0
+        out["screen"] = card["screen"]
     return out
 
 
@@ -188,7 +193,8 @@ def merge(st, cards, removed, via):
         if current and current["updated"] > card["updated"]:
             continue
         # The same card again, unless it now has fields that an older version
-        # of HomeMesh here dropped when it first came ("shell" before 0.8).
+        # of HomeMesh here dropped when it first came ("shell" before 0.8,
+        # "screen" before 0.9).
         if current and current["updated"] == card["updated"] and not set(card) - set(current):
             continue
         peer = dict(card)

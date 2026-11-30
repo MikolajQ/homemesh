@@ -8,7 +8,12 @@ have logged in. Tailscale itself keeps the computer connected from then on.
 
 Turning it off is `tailscale down`, also as the person: Tailscale stays
 installed and logged in, but off, also after a restart, until `tailscale up`
-turns it back on without logging in again.
+turns it back on without logging in again. Uninstalling (`homemesh-helper
+tailscale-remove`) logs out and removes it with its service and settings.
+
+Where a distribution has no package, HomeMesh installs Tailscale's own
+build, which nothing else would update: Tailscale updates it itself, with
+signed releases, once `tailscale set --auto-update` is on (keep_updated).
 """
 
 import json
@@ -185,6 +190,61 @@ def turn_off(run_helper):
     while _tailscale_up() and time.monotonic() < deadline:
         time.sleep(0.2)
     return None
+
+
+def uninstall(run_helper):
+    """Log out and remove Tailscale: None, or what went wrong. Blocks."""
+    result = run_helper(["tailscale-remove"])
+    if result.ok:
+        return None
+    failed = [step for step in result.steps if not step.get("ok")]
+    if failed:
+        from .system import step_text
+        return step_text(failed[-1])
+    return result.error or _("Not everything worked")
+
+
+MANAGERS = ("pacman", "apt-get", "dnf", "zypper", "xbps-install", "apk")
+SOURCES = ("/etc/apt/sources.list.d/tailscale.list", "/etc/yum.repos.d/tailscale.repo")
+
+
+def installed_how():
+    """What uninstalling removes, for people."""
+    tool = cli() or ""
+    if tool.startswith("/usr/local/"):
+        what = [_("the programs tailscale and tailscaled in /usr/local/bin")]
+    else:
+        manager = next((name for name in MANAGERS if shutil.which(name)), None)
+        what = [_("the tailscale package ({tool})").format(tool=manager) if manager
+                else _("the tailscale package")]
+    if any(os.path.exists(path) for path in SOURCES):
+        what.append(_("Tailscale's package source"))
+    what += [_("the tailscaled service"), _("its settings in /var/lib/tailscale")]
+    return ", ".join(what)
+
+
+_update_looked = False
+
+
+def keep_updated():
+    """Tailscale's own build updates itself; turn that on where it is not yet
+    (builds that HomeMesh installed before 0.9). Once per run, as the
+    operator, so no password; a packaged Tailscale is left to its package."""
+    global _update_looked
+    if _update_looked:
+        return
+    _update_looked = True
+    tool = cli()
+    if not tool or not tool.startswith("/usr/local/") or backend_state() in ("missing", "down"):
+        return
+    try:
+        done = subprocess.run([tool, "debug", "prefs"], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, timeout=10)
+        prefs = json.loads(done.stdout or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return
+    if (prefs.get("AutoUpdate") or {}).get("Apply") is not True:
+        _run(tool, "set", "--auto-update")
 
 
 def approval_page(url):

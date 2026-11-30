@@ -86,7 +86,8 @@ def missing(mdns_works):
 
 def thing_names(things):
     """For people: what `things` (as the root helper calls them) are."""
-    names = {"sshd": _("SSH server (openssh)"), "avahi": "Avahi"}
+    names = {"sshd": _("SSH server (openssh)"), "avahi": "Avahi", "spectacle": "Spectacle",
+             "gstreamer-pipewire": _("GStreamer with PipeWire")}
     return ", ".join(names.get(thing, thing) for thing in things)
 
 

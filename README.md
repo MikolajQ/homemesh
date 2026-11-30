@@ -13,7 +13,7 @@ Linux computer already has.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/overview-dark.png">
-  <img alt="The HomeMesh window: this computer with its sharing switch, what other computers see, with a red warning that paired computers can run commands here and a Turn off button, access from away and login tasks; paired computers with their status and Terminal and Open buttons; a computer nearby ready to pair" src="docs/screenshots/en/overview-light.png" width="544">
+  <img alt="The HomeMesh window: this computer with its sharing switch, what other computers see, with a red warning that paired computers can run commands here and a Turn off button, access from away and login tasks; paired computers with their status, a Connect at login checkbox, terminal and Open buttons and a menu with Send a message and Show the screen; a computer nearby ready to pair" src="docs/screenshots/en/overview-light.png" width="544">
 </picture>
 
 ## At a glance
@@ -25,7 +25,9 @@ Linux computer already has.
 | **Introductions** | Pair a new computer with any member of the group and it gets to know all of them; members it never met learn about it the next time they talk. Removing a computer spreads the same way. |
 | **Your file manager** | Paired computers appear as bookmarks in GTK file managers (GVfs) and in Dolphin (KIO). A click mounts; optionally they mount at login. A computer that is off is marked: *(off) laptop*. |
 | **Choose what to share** | The whole home folder, or only chosen folders, each read-write or read-only. Chosen folders are served from a sandbox: the rest of your home, your keys and the system are simply not there. |
-| **A terminal on the other computer** | *Terminal* next to *Open* logs in to that computer in your own terminal program, at home or through the VPN. On by default with the whole home folder, under a red warning with *Turn off* right in the window. |
+| **A terminal on the other computer** | The terminal button next to *Open* logs in to that computer in your own terminal program, at home or through the VPN. On by default with the whole home folder, under a red warning with *Turn off* right in the window. |
+| **A message across the screen** | *Send a message…* in a computer's ⋮ menu shows your text in large letters across its whole screen, dark and plain, for as long as you choose or until someone clicks. *From laptop* underneath if you like. |
+| **A look at the screen** | *Show the screen…* opens a live view of the other computer's screen: a picture a second or so, only when something changed, smaller and rarer on a slow network. A notification on that screen says who is looking, and each computer can turn it off. |
 | **Away from home** | One click sets up Tailscale: HomeMesh installs it, starts it and opens the login page; no commands. Already have NetBird, ZeroTier, Yggdrasil, Nebula or WireGuard? It finds them by itself. Each connection goes over the local network when possible and through the VPN otherwise, with the same bookmarks. |
 | **Copes with a shaky network** | Where the local network keeps losing the way between two computers (a Wi-Fi mesh that is slow to notice that a laptop moved, for example), connections go through the VPN first until it has been quiet for three days: about as fast at home, and open folders stay open. The window says so and [what helps](docs/local-network.md). |
 | **Light** | GTK 4 without libadwaita, so it fits any desktop. No system daemon: sharing is the system's `sshd`; the window is needed only to find and pair computers, and one small process in your session marks the ones that are off. Works with or without systemd. |
@@ -112,8 +114,13 @@ for you: turn on the switch in *Away from home*, then click **Set up
 Tailscale**.
 After the administrator password it:
 - installs Tailscale with the system's package manager (pacman, apt, dnf,
-  zypper, xbps or apk) or, if the distribution has no package, Tailscale's
-  own static build from pkgs.tailscale.com, checked against its sha256;
+  zypper, xbps or apk). On Debian, Ubuntu and their offspring, Fedora and
+  RHEL it first adds Tailscale's own signed package source, as Tailscale's
+  installer does: their archives have no Tailscale or an old one, and this
+  way Tailscale comes with the system's updates. Where there is no package
+  at all, it takes Tailscale's static build from pkgs.tailscale.com, checked
+  against its sha256, and turns on Tailscale's own updates (`tailscale set
+  --auto-update`: signed releases), since nothing else would update it;
 - starts `tailscaled` at boot with systemd, OpenRC, runit, s6 or dinit,
   writing the service definition itself when the package has none for that
   init system (Artix, for example);
@@ -130,12 +137,19 @@ after about a second) and uses the VPN only when the other computer is not
 there. Away from home, files travel over your home's internet
 uplink, so large files are slower than at home.
 
-The same switch turns Tailscale off on this computer (`homemesh away off`).
-Paired computers then reach it only on the local network, and its VPN address
-leaves its card at once instead of being kept for a VPN that is off for the
-moment. Tailscale stays installed and logged in, so turning it back on takes
-a second and no login. A VPN you run by hand stays on: turn it off where you
-set it up.
+The same switch turns Tailscale off on this computer, and asks how:
+- **Turn off** (`homemesh away off`): paired computers then reach it only on
+  the local network, and its VPN address leaves its card at once instead of
+  being kept for a VPN that is off for the moment. Tailscale stays installed
+  and logged in, so turning it back on takes a second and no login.
+- **Uninstall…** (`homemesh away off --uninstall`): after the administrator
+  password HomeMesh logs the computer out of Tailscale, stops its service and
+  removes the package (or the static build), the package source and the
+  service definition it added, and Tailscale's state in `/var/lib/tailscale`.
+  The window lists what goes before it goes. When the package manager would
+  refuse (another package needs Tailscale), nothing is stopped or logged out.
+
+A VPN you run by hand stays on: turn it off where you set it up.
 
 The VPN also helps at home where the [local network keeps
 breaking](docs/local-network.md): after the second break in three days SSH
@@ -168,6 +182,48 @@ Console, Konsole, xfce4-terminal, kitty, foot, Alacritty, xterm…). It hides
 for computers where the terminal is turned off; HomeMesh before 0.8 has no
 such setting and allows commands with the whole home folder shared.
 
+## Messages and the screen
+
+Both are in the ⋮ menu of a paired computer, next to *Remove from the group…*,
+and both work only when that computer is reachable and has HomeMesh 0.9 or
+later.
+
+**Send a message…** shows your text across the whole screen of the other
+computer, in white on dark, on every monitor: for 5 or 10 seconds, half a
+minute, a minute, five minutes, or until someone clicks or presses Esc.
+*Show who sends it* adds *from laptop* underneath. When that screen is
+locked, the window says so here and the countdown there waits for the
+screen to be unlocked. In a terminal: `homemesh message laptop "Dinner is
+ready" --seconds 30`.
+
+**Show the screen…** opens a window with the other computer's screen. It is
+pictures, not video: the window asks for one picture at a time, and the
+other side takes a screenshot and sends it as JPEG, or only "the same" when
+nothing changed, so a still screen costs a few bytes. From how long each
+picture takes, the window chooses size, quality and pace: on the local
+network up to two pictures a second at full size, through a slow VPN
+smaller and down to one every five seconds; never larger than the window.
+On a 1920×1080 screen a picture is 30–310 KB and takes 20–70 ms to make.
+*Save* keeps the current picture; `homemesh screen laptop` saves one from a
+terminal.
+
+On the watched computer, while someone looks, a notification says who.
+*Let other computers see this screen* (in *What other computers see*, on by
+default) turns it off; the others then grey out *Show the screen…*.
+Screenshots come, by desktop:
+- X11: from HomeMesh itself, through Xlib;
+- wlroots compositors (labwc, sway, Wayfire, Hyprland, niri…): `grim`;
+- KDE Plasma: `spectacle`;
+- GNOME: the ScreenCast portal through PipeWire and GStreamer. GNOME lets
+  no other program take screenshots quietly (its Screenshot portal flashes
+  the screen and saves a file each time), so HomeMesh asks once, right after
+  *Turn on* or with *Allow…* in the window: pick the screen, keep *Remember*.
+  GNOME then shows its own screen-sharing sign while someone looks.
+
+What a desktop lacks (`grim`, `spectacle`, GStreamer's PipeWire plugin), the
+window offers to install. Messages and the screen reach the desktop without
+systemd: HomeMesh finds it among the processes of your session.
+
 ## Command line
 
     homemesh                 # the window (on a desktop)
@@ -184,10 +240,14 @@ such setting and allows commands with the whole home folder shared.
     homemesh share remove ~/Public
     homemesh share home      # back to the whole home folder
     homemesh share terminal on|off   # may paired computers run commands here
+    homemesh share screen on|off     # may they look at this screen
     homemesh autostart on|off
     homemesh rename NAME     # rename this computer on the network
     homemesh away            # set up Tailscale for access from away
     homemesh away off        # turn Tailscale off again
+    homemesh away off --uninstall    # log out and remove Tailscale
+    homemesh message NAME TEXT [--seconds N] [--anonymous]
+    homemesh screen NAME [-o FILE]   # save a screenshot of that computer
     homemesh reset           # leave the group and remove HomeMesh's settings
 
 ## How it works
@@ -258,6 +318,9 @@ computers [keeps breaking](docs/local-network.md); the two tell each other.
   there, and with the terminal on (the default) they run them directly.
   Pair only your own computers, or share chosen folders.
 - No forwarding of ports, the SSH agent or X11 for paired keys.
+- Paired computers may look at this screen unless you turn that off; while
+  they do, a notification here says who. Messages show the name of a
+  computer of the group only, never just any text as the sender.
 - Keys work only from private addresses and from the peer's own VPN addresses.
   `sshd` stops accepting passwords over the network.
 - Pairing and discovery only accept the local network (and Tailscale/NetBird
@@ -269,7 +332,9 @@ Version 0.8: young. It has been tried between Arch-based computers with GNOME,
 KDE Plasma and LXQt. Marking the computers that are off has been tried with
 pcmanfm-qt; Dolphin's side, installing packages outside Arch and the systems
 without systemd (OpenRC, runit, s6, dinit) are written but not yet tested for
-real. Reports are welcome.
+real. Messages and the screen have been tried on labwc and through the
+ScreenCast portal of xdg-desktop-portal-wlr; GNOME's portal, KDE's spectacle
+and X11 are written but not yet tested on those desktops. Reports are welcome.
 
 ## Uninstall
 
@@ -278,7 +343,7 @@ real. Reports are welcome.
 
 ## Development
 
-    make test                            # 160 tests, before a release; the integration tests run private sshd instances
+    make test                            # 193 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 
