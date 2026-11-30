@@ -14,6 +14,10 @@ optdepends=('gvfs: open the computers in Nautilus, Nemo, Thunar and Caja'
             'avahi: name.local addresses on systems without systemd-resolved'
             'nss-mdns: name.local addresses together with avahi'
             'bubblewrap: share only chosen folders'
+            'grim: let other computers see this screen on labwc, sway, Wayfire, Hyprland and the like'
+            'spectacle: let other computers see this screen on KDE Plasma'
+            'gst-plugin-pipewire: let other computers see this screen on GNOME'
+            'gst-plugins-base: let other computers see this screen on GNOME'
             'tailscale: reach the computers away from home (or another VPN)')
 # Python only: nothing to strip, no debug package.
 options=('!strip' '!debug')
