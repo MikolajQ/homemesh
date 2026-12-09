@@ -347,7 +347,7 @@ zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
 
 ## Stan
 
-Wersja 0.9: młoda. Sprawdzona między komputerami z systemami opartymi na Archu,
+Wersja 0.10: młoda. Sprawdzona między komputerami z systemami opartymi na Archu,
 z GNOME, KDE Plasma i LXQt. Oznaczanie wyłączonych komputerów sprawdzone z
 pcmanfm-qt; obsługa Dolphina, instalowanie pakietów poza Archem i systemy bez
 systemd (OpenRC, runit, s6, dinit) są napisane, ale jeszcze nie sprawdzone na
@@ -362,7 +362,7 @@ jeszcze nie sprawdzone na tych pulpitach. Zgłoszenia mile widziane.
 
 ## Dla programistów
 
-    make test                            # 193 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 224 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 
