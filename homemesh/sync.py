@@ -4,6 +4,9 @@
 `homemesh sync-serve` there: each side sends its view of the group and takes
 in the other's. This is how an introduced computer reaches members that were
 switched off at the time of pairing: whoever talks to them next tells them.
+Each side also signs the other's card, a letter of introduction for members
+that nobody tells (letters.py). A member that refuses our key gets our
+letters, and is asked again if one of them worked.
 """
 
 import json
@@ -12,11 +15,17 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from . import paths, render, state
+from . import letters, paths, render, state
 from .util import canonical
 
 MARK = "HOMEMESH-SYNC "
 MAX_INPUT = 4 * 1024 * 1024
+REFUSED = "Permission denied (publickey"  # what ssh says when our key is not taken there
+
+
+def refused(error):
+    """Did the other computer refuse our key? Then it does not know this one (yet)."""
+    return bool(error) and REFUSED in error
 
 
 def remote_command():
@@ -60,10 +69,24 @@ def _take_in(pid, answer):
     cards = [their_card] + [c for c in answer.get("peers", []) if isinstance(c, dict)]
     removed = answer.get("removed") if isinstance(answer.get("removed"), dict) else {}
     with state.transaction() as st:
-        if state.merge(st, cards, removed, via=pid):
+        changed = state.merge(st, cards, removed, via=pid)
+        if changed:
             render.apply(st)
-            return True
-    return False
+        if pid in st["peers"]:
+            letters.keep(st, pid, answer.get("letter"))
+    return changed
+
+
+def _talk(st, pid, alias, payload):
+    """One exchange, with a letter for the peer; if it refuses our key, our
+    letters first and then once more. Returns (answer, error)."""
+    peer = st["peers"][pid]
+    letter = letters.write(st["id"], state.card_of(peer))
+    payload = dict(payload, letter=letter) if letter else payload
+    answer, error = exchange(alias, payload)
+    if refused(error) and letters.introduce(st, pid, letters.addresses(peer)):
+        answer, error = exchange(alias, payload)
+    return answer, error
 
 
 def sync_all(only=None, rounds=2):
@@ -79,13 +102,17 @@ def sync_all(only=None, rounds=2):
         if not todo:
             break
         with ThreadPoolExecutor(max_workers=8) as pool:
-            results = list(pool.map(lambda item: (item[0], exchange(item[1], payload)), todo))
+            results = list(pool.map(lambda item: (item[0], _talk(st, item[0], item[1], payload)), todo))
         changed = False
         for pid, (answer, error) in results:
             done.add(pid)
             report[pid] = error
             if answer is not None:
                 changed |= _take_in(pid, answer)
+        known = {pid: error is None for pid, (_answer, error) in results if error is None or refused(error)}
+        if known:
+            with state.transaction() as st:
+                state.note_known(st, known)
         if not changed:
             break  # nobody new to tell
     return report
@@ -100,12 +127,20 @@ def serve(stdin=None, stdout=None):
     data = json.loads(stdin.read(MAX_INPUT) or b"{}")
     sender = data.get("from") if isinstance(data, dict) else None
     with state.transaction() as st:
+        known = None
         if isinstance(sender, dict):
             cards = [sender] + [c for c in data.get("peers", []) if isinstance(c, dict)]
             removed = data.get("removed") if isinstance(data.get("removed"), dict) else {}
             if state.merge(st, cards, removed, via=str(sender.get("id"))):
                 render.apply(st)
+            known = st["peers"].get(sender.get("id")) if isinstance(sender.get("id"), str) else None
+        if known:
+            letters.keep(st, known["id"], data.get("letter"))
+            state.note_known(st, {known["id"]: True})  # it came to us, so it has our card
         answer = state.view(st)
+    letter = letters.write(answer["from"]["id"], state.card_of(known)) if known else None
+    if letter:
+        answer["letter"] = letter
     stdout.write(MARK + json.dumps(answer, ensure_ascii=False) + "\n")
     stdout.flush()
     return 0

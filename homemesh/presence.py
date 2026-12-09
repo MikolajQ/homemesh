@@ -25,7 +25,7 @@ from . import PORT, vpn
 from .state import ID_RE
 from .util import canonical, is_lan
 
-KINDS = ("ping", "pong", "bye")
+KINDS = ("ping", "pong", "bye", "intro")  # intro: see letters.py
 TRIES = (0.4, 0.6, 1.0)  # seconds to wait for an answer before asking again
 
 

@@ -30,11 +30,18 @@ CARD_FIELDS = ("id", "name", "user", "home", "userkey", "hostkey", "port", "upda
                "version", "address", "vpn", "shell", "screen")
 
 
+# What this computer knows about a peer that is not on its card, and never
+# leaves this computer. "knows_us": True once the peer took our key or answered
+# our question (presence.py), False while it refuses our key: it has not
+# learned about this computer yet (letters.py).
+LOCAL_FIELDS = ("via", "added", "automount", "breaks", "knows_us")
+
+
 def new_state():
-    # "share" and "login" are this computer's own settings; they never leave it,
-    # and neither do "via", "added", "automount" and "breaks" of the peers.
+    # "share" and "login" are this computer's own settings, and "letters" are
+    # the letters of introduction about it (letters.py); they never leave it.
     return {"format": FORMAT, "id": uuid.uuid4().hex, "self": {"hash": None, "updated": 0},
-            "peers": {}, "removed": {}, "bookmarks": [], "kde": [],
+            "peers": {}, "removed": {}, "bookmarks": [], "kde": [], "letters": {},
             "share": {"mode": "home", "folders": [], "shell": True, "screen": True}, "login": True}
 
 
@@ -198,11 +205,10 @@ def merge(st, cards, removed, via):
         if current and current["updated"] == card["updated"] and not set(card) - set(current):
             continue
         peer = dict(card)
-        peer["via"] = current["via"] if current else via
-        peer["added"] = current["added"] if current else time.time()
-        peer["automount"] = current.get("automount", False) if current else False
-        if current and "breaks" in current:
-            peer["breaks"] = current["breaks"]
+        if current:
+            peer.update((field, current[field]) for field in LOCAL_FIELDS if field in current)
+        else:
+            peer.update(via=via, added=time.time(), automount=False)
         st["peers"][pid] = peer
         changed = True
     return changed
@@ -213,9 +219,20 @@ def pairing_apply(st, remote_card, remote_members):
     card = validate_card(remote_card)
     st["removed"].pop(card["id"], None)
     merge(st, [card], {}, via="direct")
-    st["peers"][card["id"]]["via"] = "direct"
+    st["peers"][card["id"]].update(via="direct", knows_us=True)  # the other side has just taken our card
     merge(st, remote_members if isinstance(remote_members, list) else [], {}, via=card["id"])
     return card
+
+
+def note_known(st, known):
+    """known: {peer id: whether it knows this computer}. True if anything changed."""
+    changed = False
+    for pid, knows in known.items():
+        peer = st["peers"].get(pid)
+        if peer is not None and peer.get("knows_us") is not knows:
+            peer["knows_us"] = knows
+            changed = True
+    return changed
 
 
 def remove_peer(st, pid):

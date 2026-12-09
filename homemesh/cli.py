@@ -7,8 +7,8 @@ import sys
 import threading
 import time
 
-from . import (APP_NAME, PORT, __version__, breaks, message, paths, proto, render, screen, share, state, sync,
-               system, tailscale, vpn, watch)
+from . import (APP_NAME, PORT, __version__, breaks, letters, message, paths, proto, render, screen, share, state,
+               sync, system, tailscale, vpn, watch)
 from .discovery import Discovery
 from .i18n import _
 from .pairing import Session
@@ -79,12 +79,24 @@ def cmd_status(args):
         return 0
     print(_("Paired computers:"))
     online = system.reachable(peers, st["id"])
+    known = {pid: True for pid, reach in online.items() if reach.answers}  # only who knows us answers
+    if any(peers[pid].get("knows_us") is not True for pid in known):
+        with state.transaction() as fresh:
+            state.note_known(fresh, known)
     names = render.aliases(st)
     for pid, peer in sorted(peers.items(), key=lambda kv: kv[1]["name"]):
         status = {"lan": _("on the local network"), "vpn": _("through VPN")}.get(online[pid].how, _("not reachable"))
         if online[pid].how and breaks.breaking(peer):
             status = _("through VPN, as the local network keeps breaking")
+        if online[pid].how and not online[pid].answers and peer.get("knows_us") is False:
+            status = _("does not know this computer yet")
         print(f"  {peer['name']:<16} {peer['user']}@{names[pid]:<24} {status:<12} {via_text(st, peer)}")
+    for pid, peer in sorted(peers.items(), key=lambda kv: kv[1]["name"]):
+        if peer.get("knows_us") is False and not online[pid].answers:
+            print("  ! " + _("{name} does not know this computer yet.").format(name=peer["name"]) + " "
+                  + letters.learn_text(st, peer))
+            print("    " + _("Or pair the two directly: “homemesh pair --wait” on {name}, then “homemesh pair "
+                             "{name}” here.").format(name=peer["name"]))
     return 0
 
 
@@ -341,6 +353,8 @@ def cmd_sync(args):
     st = state.load()
     for pid, error in report.items():
         name = st["peers"].get(pid, {}).get("name", pid[:8])
+        if sync.refused(error):
+            error = _("does not know this computer yet (see homemesh status)")
         print(f"  {'✓' if error is None else '✗'} {name}" + (f": {error}" if error else ""))
     return 0
 

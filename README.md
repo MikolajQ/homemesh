@@ -22,7 +22,7 @@ Linux computer already has.
 |---|---|
 | **Three clicks** | *Turn on* sharing, open HomeMesh on the other computer, click *Connect* and check that both screens show the same code. A bar at the top of the window always says what to do next and offers a fix when something is wrong. |
 | **Paired like Bluetooth** | Computers swap SSH keys and compare a six-digit code. If the codes match, nobody on the network tampered with the exchange. No passwords, no typing addresses. |
-| **Introductions** | Pair a new computer with any member of the group and it gets to know all of them; members it never met learn about it the next time they talk. Removing a computer spreads the same way. |
+| **Introductions** | Pair a new computer with any member of the group and it gets to know all of them; members it never met learn about it the next time they talk. Members that are never on together with the one that paired it, such as two systems that take turns on one laptop, take its signed letter of introduction instead. Removing a computer spreads the same way. |
 | **Your file manager** | Paired computers appear as bookmarks in GTK file managers (GVfs) and in Dolphin (KIO). A click mounts; optionally they mount at login. A computer that is off is marked: *(off) laptop*. |
 | **Choose what to share** | The whole home folder, or only chosen folders, each read-write or read-only. Chosen folders are served from a sandbox: the rest of your home, your keys and the system are simply not there. |
 | **A terminal on the other computer** | The terminal button next to *Open* logs in to that computer in your own terminal program, at home or through the VPN. On by default with the whole home folder, under a red warning with *Turn off* right in the window. |
@@ -298,6 +298,16 @@ addresses stay on the card while the VPN is down (Tailscale connects a moment
 after login), until it has been down for half a year or is turned off in
 HomeMesh.
 
+**Letters of introduction**: when two members sync, each also signs the
+other's card with its HomeMesh key (`ssh-keygen -Y sign`) and hands the
+signature over. A member that refuses a computer's key, because nobody who
+could tell it about that computer has been on at the same time, gets the
+computer's card with such a letter as one UDP packet (41753/udp) from the
+computer itself. If it knows the member that signed, it checks the signature
+and takes the card in, exactly as if that member had told it. Until then the
+window and `homemesh status` say that the member does not know this computer
+yet, and what helps.
+
 **At login**: a short task (XDG autostart, can be turned off) catches up with
 the group and mounts the computers marked *Connect at login*, then exits.
 
@@ -327,6 +337,10 @@ computers [keeps breaking](docs/local-network.md); the two tell each other.
   `sshd` stops accepting passwords over the network.
 - Pairing and discovery only accept the local network (and Tailscale/NetBird
   addresses for pairing by address from a terminal).
+- A letter of introduction brings in only the card its signer saw, signed
+  whole, and only from a member this computer already trusts: whoever copies
+  one off the network can pass on that card and nothing else. Letters are
+  taken from the same addresses as pairing, a few at a time.
 
 ## Status
 

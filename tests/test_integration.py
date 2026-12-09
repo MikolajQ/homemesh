@@ -236,6 +236,78 @@ class AwayTest(unittest.TestCase):
         self.assertIn("Away from home: not reachable", self.beta.run("status").stdout)  # which is true now
 
 
+def wait_udp(address, port, timeout=10):
+    """Until something listens there: then a stray packet gets no "port unreachable"."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect((address, port))
+            sock.settimeout(0.2)
+            try:
+                sock.send(b"?")
+                sock.recv(16)
+            except socket.timeout:
+                return True
+            except OSError:
+                time.sleep(0.1)
+    return False
+
+
+@before_release
+@unittest.skipUnless(os.path.exists(SSHD) and shutil.which("ssh"), "needs OpenSSH")
+class IntroductionTest(unittest.TestCase):
+    """beta paired with gamma and then with alfa, but beta and gamma are never
+    on at the same time: two systems that take turns on one laptop."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="homemesh-letters-"))
+        cls.computers = []
+        try:
+            for name, address in (("alfa", "127.0.0.1"), ("beta", "127.0.0.2"), ("gamma", "127.0.0.4")):
+                cls.computers.append(Computer(cls.tmp, name, listen=address, HOMEMESH_ADVERTISE_ADDRESS=address))
+        except BaseException:
+            cls.tearDownClass()
+            raise
+        cls.alfa, cls.beta, cls.gamma = cls.computers
+
+    @classmethod
+    def tearDownClass(cls):
+        for computer in cls.computers:
+            computer.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_alfa_introduces_itself(self):
+        alfa, beta, gamma = self.computers
+        GroupTest.pair(self, gamma, beta)
+        gamma.stop()  # the laptop starts its other system
+        GroupTest.pair(self, alfa, beta)
+        self.assertIn("gamma", alfa.peers())
+        self.assertNotIn("alfa", gamma.peers())
+        self.assertIn(beta.state()["id"], alfa.state()["letters"])
+        beta.stop()
+        gamma.start()
+        port = free_port()
+        alfa.env["HOMEMESH_PORT"] = str(port)  # where the watchers listen
+
+        # Nobody on gamma to take the letter: alfa says what is going on.
+        report = alfa.run("sync")
+        self.assertIn("✗ gamma: does not know this computer yet", report.stdout, report.stdout + report.stderr)
+        self.assertIs(alfa.peers()["gamma"]["knows_us"], False)
+        status = alfa.run("status").stdout
+        self.assertIn("gamma does not know this computer yet", status)
+        self.assertIn("same time as beta;", status)
+
+        gamma.watch(port)
+        self.assertTrue(wait_udp("127.0.0.4", port))
+        report = alfa.run("sync")
+        self.assertIn("✓ gamma", report.stdout, report.stdout + report.stderr)
+        self.assertEqual(gamma.peers()["alfa"]["via"], beta.state()["id"])
+        self.assertIs(alfa.peers()["gamma"]["knows_us"], True)
+        self.assertIn(gamma.state()["id"], alfa.state()["letters"])  # from now on gamma vouches for alfa, too
+        self.assertNotIn("does not know", alfa.run("status").stdout)
+
+
 @before_release
 @unittest.skipUnless(os.path.exists(SSHD) and shutil.which("ssh"), "needs OpenSSH")
 class MarksTest(unittest.TestCase):

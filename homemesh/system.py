@@ -107,7 +107,7 @@ def peer_host(peer):
     return peer.get("address") or f"{peer['name']}.local"
 
 
-def _resolve(host, port, timeout=1.5):
+def resolve(host, port, timeout=1.5):
     """IPv4 address of host, giving up after `timeout` (name.local away from home)."""
     found = []
 
@@ -143,7 +143,7 @@ def reach(peer, me=None, hint=None):
     answer = ask(hint, "lan") if hint and is_lan(hint) and hint not in tunnels else None
     if answer:
         return answer
-    address = _resolve(peer_host(peer), port)
+    address = resolve(peer_host(peer), port)
     if address and is_lan(address):
         answer = ask(address, "lan") if address != hint else None
         if answer:

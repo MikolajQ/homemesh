@@ -22,7 +22,7 @@ SSH/SFTP, które ma każdy Linux.
 |---|---|
 | **Trzy kliknięcia** | *Włącz* udostępnianie, otwórz HomeMesh na drugim komputerze, kliknij *Połącz* i sprawdź, czy oba ekrany pokazują ten sam kod. Pasek u góry okna zawsze podpowiada następny krok, a gdy coś jest nie tak, proponuje naprawę. |
 | **Parowanie jak Bluetooth** | Komputery wymieniają klucze SSH i porównują sześciocyfrowy kod. Zgodne kody oznaczają, że nikt w sieci nie podmienił danych. Bez haseł, bez wpisywania adresów. |
-| **Przedstawianie** | Nowy komputer wystarczy połączyć z dowolnym członkiem grupy, a pozna wszystkich; ci, których nie spotkał, dowiedzą się o nim przy najbliższym kontakcie. Usunięcie komputera rozchodzi się tak samo. |
+| **Przedstawianie** | Nowy komputer wystarczy połączyć z dowolnym członkiem grupy, a pozna wszystkich; ci, których nie spotkał, dowiedzą się o nim przy najbliższym kontakcie. Członkowie, którzy nigdy nie są włączeni razem z tym, kto go połączył (choćby dwa systemy na zmianę na jednym laptopie), dostają zamiast tego jego podpisany list polecający. Usunięcie komputera rozchodzi się tak samo. |
 | **Twój menedżer plików** | Połączone komputery są zakładkami w menedżerach GTK (GVfs) i w Dolphinie (KIO). Kliknięcie montuje; opcjonalnie montują się po zalogowaniu. Wyłączony komputer ma dopisek: *(off) laptop*. |
 | **Wybierasz, co udostępniasz** | Cały katalog domowy albo tylko wybrane foldery, każdy do odczytu i zapisu albo tylko do odczytu. Wybrane foldery idą z piaskownicy: reszty katalogu domowego, kluczy i systemu po prostu tam nie ma. |
 | **Terminal na drugim komputerze** | Przycisk terminala obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
@@ -301,6 +301,15 @@ się rozchodzi. Adresy VPN zostają na karcie, gdy VPN nie działa (Tailscale ł
 się chwilę po zalogowaniu), dopóki nie milczy przez pół roku albo nie zostanie
 wyłączony w HomeMesh.
 
+**Listy polecające**: przy uzgadnianiu każdy z dwóch członków podpisuje też
+kartę drugiego swoim kluczem HomeMesh (`ssh-keygen -Y sign`) i przekazuje mu
+podpis. Członek, który odrzuca klucz jakiegoś komputera, bo nikt, kto mógłby mu
+o nim powiedzieć, nie był włączony w tym samym czasie, dostaje od tego
+komputera jego kartę z takim listem jako jeden pakiet UDP (41753/udp). Jeśli
+zna członka, który podpisał, sprawdza podpis i przyjmuje kartę dokładnie tak,
+jakby ten członek mu o niej powiedział. Do tego czasu okno i `homemesh status`
+mówią, że członek jeszcze nie zna tego komputera, i co pomoże.
+
 **Po zalogowaniu**: krótkie zadanie z autostartu (do wyłączenia) uzgadnia grupę
 i montuje komputery oznaczone *Podłączaj po zalogowaniu*, po czym się kończy.
 
@@ -331,6 +340,10 @@ zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
   `sshd` przestaje przyjmować hasła przez sieć.
 - Parowanie i wykrywanie przyjmują tylko sieć lokalną (oraz adresy
   Tailscale/NetBird przy parowaniu po adresie z terminala).
+- List polecający wnosi tylko kartę, którą podpisujący widział, podpisaną w
+  całości, i tylko od członka, któremu ten komputer już ufa: kto skopiuje go z
+  sieci, może przekazać tę kartę i nic więcej. Listy są przyjmowane z tych
+  samych adresów co parowanie, po kilka naraz.
 
 ## Stan
 

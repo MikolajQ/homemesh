@@ -12,6 +12,9 @@ minute, sent to its own address (see presence.py), and only one of the two
 asks: being asked is a sign of life, too. A computer that is off is looked
 up every five minutes. That is enough, because HomeMesh asks everyone when it
 starts, when the network changes and after sleep, and so is noticed at once.
+
+It also hands out and takes in letters of introduction (letters.py): a
+computer that is on but gives no answer may not know this one yet.
 """
 
 import ctypes
@@ -24,10 +27,11 @@ import subprocess
 import sys
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from queue import Empty, SimpleQueue
 
-from . import __version__, breaks, paths, presence, render, state, sync, system, wifi
+from . import __version__, breaks, letters, paths, presence, render, state, sync, system, wifi
 
 PACE = float(os.environ.get("HOMEMESH_TEST_PACE", "1"))  # tests only
 ASK = 60 * PACE  # a computer whose HomeMesh answers
@@ -41,6 +45,7 @@ BREAK = 900 * PACE  # gone for longer, it was no break: the computer has left ho
 SOON = 60 * PACE  # the VPN takes over within seconds; a computer that starts again takes longer
 ROAMED = tuple(PACE * wait for wait in (2, 12, 30))  # after the Wi-Fi joined an access point
 PATIENT = 40 * PACE  # so long after that, no answer does not mean that a computer is off
+INTRODUCE = 600 * PACE  # between letters to a computer that may not know this one
 HOUR = 3600
 SETTLE = 2 * PACE
 NETLINK_IPV4_ADDRESSES = 0x10  # RTMGRP_IPV4_IFADDR
@@ -61,6 +66,7 @@ class Seen:
         self.due = now
         self.soon = ()
         self.busy = False
+        self.introduced = None  # when it last got our letters
 
     def next(self):
         return min((self.due, *self.soon))
@@ -116,10 +122,62 @@ class Seen:
             self.hurry(now, NETWORK[:2])
 
 
+class Desk:
+    """Letters of introduction that come in, checked one at a time in the
+    background: each takes a run of ssh-keygen. A few at once, and not many a
+    minute, whoever sends them."""
+
+    WAITING = 8
+    PER_MINUTE = 30
+
+    def __init__(self, taken):
+        self.taken = taken  # called with the id of a computer that is in the group now
+        self.lock = threading.Lock()
+        self.waiting = deque()
+        self.recent = deque()
+        self.busy = False
+
+    def offer(self, note, where, sock):
+        now = time.monotonic()
+        with self.lock:
+            while self.recent and now - self.recent[0] > 60:
+                self.recent.popleft()
+            if len(self.waiting) >= self.WAITING or len(self.recent) >= self.PER_MINUTE:
+                return
+            self.recent.append(now)
+            self.waiting.append((note, where, sock))
+            if self.busy:
+                return
+            self.busy = True
+        threading.Thread(target=self._work, daemon=True).start()
+
+    def _work(self):
+        while True:
+            with self.lock:
+                if not self.waiting:
+                    self.busy = False
+                    return
+                note, where, sock = self.waiting.popleft()
+            try:
+                pid = letters.receive(note, where[0])
+            except Exception as error:  # a strange letter must not stop the desk for good
+                print(f"homemesh: a letter from {where[0]}: {error}", file=sys.stderr)
+                pid = None
+            if pid is None:
+                continue
+            try:
+                sock.sendto(presence.pong(note, system.ssh_listening()), where)
+            except OSError:
+                pass
+            self.taken(pid)
+
+
 class Watcher:
-    def __init__(self, check=system.reach, sync_all=sync.sync_all):
+    def __init__(self, check=system.reach, sync_all=sync.sync_all, introduce=letters.introduce):
         self.check = check
         self.sync_all = sync_all
+        self.introduce = introduce
+        self.desk = Desk(lambda pid: self.wake())
         self.told = None  # the `updated` of our card as the group knows it
         self.telling = threading.Lock()
         self.breaking = None  # who is reached through the VPN because the local network breaks
@@ -246,6 +304,9 @@ class Watcher:
         except OSError:
             return
         note = presence.read(data)
+        if note and note["t"] == "intro":
+            self.desk.offer(note, where, sock)
+            return
         pid = presence.sender(self.st, note, where[0]) if note else None
         if pid not in self.seen:
             return
@@ -304,14 +365,40 @@ class Watcher:
         self.wake()
 
     def collect(self):
+        known = {}
         try:
             while True:
                 pid, reach = self.results.get_nowait()
                 if pid in self.seen:
                     broke = self.seen[pid].checked(reach, time.monotonic())
                     self.learn(pid, reach.breaks + ((0,) if broke else ()))
+                    if reach.answers:  # only computers that know this one answer
+                        known[pid] = True
+                    elif reach.how:
+                        self.offer_letters(pid, reach.address)
         except Empty:
             pass
+        if any(self.st["peers"].get(pid, {}).get("knows_us") is not True for pid in known):
+            with state.transaction() as st:
+                state.note_known(st, known)
+            self.refresh()
+
+    def offer_letters(self, pid, address):
+        """On, but no answer: HomeMesh there may be older, or may not know this
+        computer yet. Then our letters of introduction help."""
+        seen, now = self.seen[pid], time.monotonic()
+        if self.st["peers"][pid].get("knows_us") is True or \
+                seen.introduced is not None and now - seen.introduced < INTRODUCE:
+            return
+        seen.introduced = now
+        threading.Thread(target=self._introduce, args=(pid, address), daemon=True).start()
+
+    def _introduce(self, pid, address):
+        if self.introduce(self.st, pid, [address]):
+            self.sync_all(only={pid})  # it knows us now: catch up both ways
+            if pid in self.seen:
+                self.seen[pid].hurry(time.monotonic(), (0,))
+            self.wake()
 
     def hurry(self, waits):
         for seen in self.seen.values():

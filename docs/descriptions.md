@@ -56,7 +56,8 @@ sandbox. Whatever is missing is installed with one button.
   six-digit code; matching codes mean nobody tampered with the exchange.
   No passwords, no addresses to type.
 - **Introductions**: pair a new computer with any member and the whole group
-  learns about it; removals spread the same way.
+  learns about it, even members that are never on together with that one,
+  through a signed letter of introduction; removals spread the same way.
 - **In your file manager**: bookmarks for GTK file managers (GVfs) and
   Dolphin (KIO); a click mounts, optionally at login.
 - **Shows what is off**: a computer that is off is called “(off) laptop” in
@@ -169,7 +170,9 @@ do odczytu, podawane z piaskownicy. Czego brakuje, instaluje jeden przycisk.
   sześciocyfrowy kod; zgodne kody oznaczają, że nikt nie podmienił danych.
   Bez haseł i bez wpisywania adresów.
 - **Przedstawianie**: nowy komputer połączony z dowolnym członkiem grupy staje
-  się znany całej grupie; usunięcia rozchodzą się tak samo.
+  się znany całej grupie, także członkom, którzy nigdy nie są włączeni razem z
+  tamtym, dzięki podpisanemu listowi polecającemu; usunięcia rozchodzą się tak
+  samo.
 - **W twoim menedżerze plików**: zakładki dla menedżerów GTK (GVfs) i
   Dolphina (KIO); kliknięcie montuje, opcjonalnie po zalogowaniu.
 - **Widać, co jest wyłączone**: wyłączony komputer nazywa się w panelu

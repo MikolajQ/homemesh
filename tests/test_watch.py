@@ -252,6 +252,25 @@ class WatcherTest(WatcherCase):
             sys.stderr.close()
             sys.stderr = stderr
 
+    def test_who_answers_knows_this_computer(self):
+        self.settle(lambda: state.load()["peers"]["b" * 32].get("knows_us") is True)
+        self.assertNotIn("knows_us", state.load()["peers"]["c" * 32])  # off: who knows
+
+    def test_on_but_silent_gets_our_letters_now_and_then(self):
+        sent = []
+        self.watcher.introduce = lambda st, pid, where: sent.append((pid, where)) or where[0]
+        self.reach = {"beta": LAN._replace(answers=False), "gamma": system.NOWHERE}
+        self.settle(lambda: self.synced == [{"b" * 32}])  # it took them: catch up with it
+        self.assertEqual(sent, [("b" * 32, ["192.168.0.5"])])
+        self.watcher.offer_letters("b" * 32, "192.168.0.5")  # not again so soon
+        with state.transaction() as st:
+            st["peers"]["b" * 32]["knows_us"] = True
+        self.watcher.refresh()
+        self.watcher.seen["b" * 32].introduced = None
+        self.watcher.offer_letters("b" * 32, "192.168.0.5")  # it knows this computer
+        time.sleep(0.1)
+        self.assertEqual(len(sent), 1)
+
     def test_signal_ends_it(self):
         self.watcher.stop(signal.SIGTERM, None)
         self.assertTrue(self.watcher.stopping)

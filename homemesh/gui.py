@@ -18,8 +18,8 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import (APP_ID, APP_NAME, __version__, breaks, message, paths, proto, remote, render, screen,  # noqa: E402
-               share, state, sync, system, tailscale, terminal, vpn, watch)
+from . import (APP_ID, APP_NAME, __version__, breaks, letters, message, paths, proto, remote, render,  # noqa: E402
+               screen, share, state, sync, system, tailscale, terminal, vpn, watch)
 from .discovery import Discovery  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pairing import Session  # noqa: E402
@@ -998,14 +998,20 @@ class PeerRow(Gtk.ListBoxRow):
         for css in ("dot-on", "dot-off"):
             self.dot.remove_css_class(css)
         reachable = how in ("lan", "vpn", True)
+        # It refuses our key, so opening it would end in a bare SSH error.
+        waiting = reachable and self.peer.get("knows_us") is False
         self.dot.add_css_class("dot-on" if reachable else "dot-off")
-        self.shell_button.set_sensitive(reachable)
-        self.open_button.set_sensitive(reachable)
         name = self.peer["name"]
+        unknown = _("{name} does not know this computer yet.").format(name=name)
+        self.shell_button.set_sensitive(reachable and not waiting)
+        self.open_button.set_sensitive(reachable and not waiting)
+        self.open_button.set_tooltip_text(unknown if waiting else None)
         if not remote.supported(self.peer):
             why = remote.older_text(self.peer)
         elif not reachable:
             why = _("{name} is not reachable now.").format(name=name)
+        elif waiting:
+            why = unknown
         else:
             why = None
         self.message_item.set_sensitive(why is None)
@@ -1016,6 +1022,8 @@ class PeerRow(Gtk.ListBoxRow):
         self.screen_item.set_tooltip_text(why)
         if how == "checking":
             status = _("checking…")
+        elif waiting:
+            status = _("does not know this computer yet")
         elif how and breaks.breaking(self.peer):
             status = _("through VPN, as the local network keeps breaking")
         elif how in ("lan", True):
@@ -1354,6 +1362,13 @@ class MainWindow(Gtk.ApplicationWindow):
                  _("This desktop asks once: choose the screen and allow it, with “Remember” on. While "
                    "someone looks, a notification here says who."),
                  None if self.granting else _("Allow…"), self.grant_screen)
+        elif self.unknown_to():
+            peer = self.unknown_to()[0]
+            hint("step", "computer-symbolic", _("{name} does not know this computer yet").format(name=peer["name"]),
+                 letters.learn_text(self.st, peer) + " " + _("Or pair the two directly: open HomeMesh on {name} "
+                                                            "and click “Connect” next to {this} there.").format(
+                     name=peer["name"], this=name),
+                 None if self.syncing else _("Check again"), lambda: self.sync_now())
         elif any(e["ready"] for e in waiting):
             hint("step", "list-add-symbolic", _("Another computer is nearby"),
                  _("Click “Connect” to add {name} to the group.").format(name=waiting[0]["name"]))
@@ -1369,6 +1384,12 @@ class MainWindow(Gtk.ApplicationWindow):
                    "pairing with one of them: the others learn about it by themselves.")
                  + (" " + _("Computers that are off are marked “(off)” there.")
                     if self.st.get("login", True) else ""))
+
+    def unknown_to(self):
+        """Computers that are on but refuse our key: they have not learned about this one yet."""
+        return sorted((peer for pid, peer in self.st["peers"].items()
+                       if peer.get("knows_us") is False and self.online.get(pid) in ("lan", "vpn")),
+                      key=lambda peer: peer["name"])
 
     def breaking(self):
         """The computers to which the local network keeps breaking."""
@@ -1408,6 +1429,12 @@ class MainWindow(Gtk.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _online_checked(self, result):
+        known = {pid: True for pid, reach in result.items() if reach.answers}  # only who knows us answers
+        if any(self.st["peers"].get(pid, {}).get("knows_us") is False for pid in known):
+            with state.transaction() as st:
+                state.note_known(st, known)
+            self.st = state.load()
+            self.rebuild_peers()
         seen = {e["id"] for e in self.nearby}
         for pid, reach in result.items():
             self.hints[pid] = reach.address
@@ -1433,6 +1460,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 self.toast(_("No paired computers.") if not self.st["peers"] else _("Already syncing…"))
             return
         self.syncing = True
+        self.update_hint()  # without the button that started it
 
         def work():
             report = sync.sync_all()
@@ -1821,6 +1849,9 @@ class MainWindow(Gtk.ApplicationWindow):
             self.online[pid] = "lan" if online else None
         self.st = state.new_state()
         self.st["peers"] = peers
+        if self.demo == "waiting":  # the workshop is on, but has not learned about this computer yet
+            peers["2" * 32]["knows_us"] = False
+            self.online["2" * 32] = "lan"
         if self.demo == "breaks":
             for peer in peers.values():
                 peer["vpn"] = [{"addr": "100.101.102.104", "kind": "Tailscale"}]
@@ -1939,6 +1970,8 @@ def run(argv):
                "share": "--share" in argv, "vpn-help": "--vpn-help" in argv, "breaks-help": "--breaks-help" in argv}
     if "--breaks" in argv or options["breaks-help"]:
         options["demo"] = options["demo"] and "breaks"
+    if "--waiting" in argv:
+        options["demo"] = options["demo"] and "waiting"
     if "--screenshot" in argv:
         options["screenshot"] = argv[argv.index("--screenshot") + 1]
     return App(options).run([sys.argv[0]])
