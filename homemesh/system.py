@@ -12,7 +12,7 @@ import threading
 from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 
-from . import breaks, paths, presence
+from . import breaks, netroute, paths, presence
 from .i18n import _
 from .util import is_lan, ssh_port
 
@@ -151,6 +151,8 @@ def reach(peer, me=None, hint=None):
         if port_open(address, port, 1.5):
             return Reach("lan", address, False)
     for address in tunnels:
+        if not netroute.routed(address):  # a VPN this computer is not in
+            continue
         answer = ask(address, "vpn", presence.TRIES[-1:])
         if answer:
             return answer

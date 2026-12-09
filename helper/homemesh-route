@@ -1,12 +1,20 @@
 #!/usr/bin/python3 -IS
 """homemesh-route [--any] HOST PORT
+homemesh-route --vpn ADDRESS HOST PORT
 
 Exits 0 if HOST answers on PORT at a local network address, within about
 1.5 seconds; 1 otherwise. With --any the address may be any, such as one in a
-VPN, which gets 2.5 seconds. SSH runs it (Match ... exec) to decide whether to
-reach a paired computer on the local network or through its VPN address.
-Kept tiny (no imports beyond the standard library, python -IS): about
-40 ms per connection at home; away from home it gives up after a second.
+VPN, which gets 2.5 seconds. With --vpn the answer is SSH's other way: 0 when
+it should take the VPN ADDRESS instead of HOST, because this computer has a
+way to that address and HOST does not answer at home.
+
+An address that this computer has no route of its own to, only the default
+one to the internet, is never tried: that is the VPN of a computer that is in
+a VPN when this one is not (see homemesh/netroute.py). SSH runs this
+(Match ... exec) to decide whether to reach a paired computer on the local
+network or through its VPN address. Kept tiny (python -IS, the standard
+library and that one module): about 40 ms per connection at home; away from
+home it gives up after a second.
 """
 
 import ipaddress
@@ -15,18 +23,18 @@ import socket
 import sys
 import threading
 
+HERE = os.path.dirname(os.path.realpath(__file__))
+for base in (HERE, os.path.dirname(HERE)):  # installed next to the package, or a checkout
+    if os.path.isfile(os.path.join(base, "homemesh", "netroute.py")):
+        sys.path.insert(0, base)
+        break
+from homemesh.netroute import routed  # noqa: E402
+
 LOCAL = [ipaddress.ip_network(net) for net in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8")]
 
 
-def main():
-    args = sys.argv[1:]
-    anywhere = args[:1] == ["--any"]
-    args = args[anywhere:]
-    if len(args) != 2 or not args[1].isdigit():
-        print(__doc__, file=sys.stderr, flush=True)
-        return 2
-    host, port = args[0], int(args[1])
+def answers(host, port, anywhere):
     family, timeout = (socket.AF_UNSPEC, 2.5) if anywhere else (socket.AF_INET, 0.8)
     found = []
 
@@ -42,12 +50,31 @@ def main():
     for *_rest, address in list(found):
         if not anywhere and not any(ipaddress.ip_address(address[0]) in net for net in LOCAL):
             continue
+        if anywhere and not routed(address[0]):
+            continue
         try:
             socket.create_connection(address[:2], timeout=timeout).close()
-            return 0
+            return True
         except OSError:
             continue
-    return 1
+    return False
+
+
+def main():
+    args = sys.argv[1:]
+    vpn = None
+    if args[:1] == ["--vpn"] and len(args) == 4:
+        vpn, args = args[1], args[2:]
+    anywhere = args[:1] == ["--any"]
+    args = args[anywhere:]
+    if len(args) != 2 or not args[1].isdigit() or vpn is not None and anywhere:
+        print(__doc__, file=sys.stderr, flush=True)
+        return 2
+    host, port = args[0], int(args[1])
+    if vpn is not None:
+        # Checked first: it costs nothing, and without a VPN here there is no other way.
+        return 0 if routed(vpn) and not answers(host, port, False) else 1
+    return 0 if answers(host, port, anywhere) else 1
 
 
 if __name__ == "__main__":

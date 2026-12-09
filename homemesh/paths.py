@@ -12,7 +12,6 @@ from . import APP_ID
 
 SSHD_DROPIN = Path("/etc/ssh/sshd_config.d/10-homemesh.conf")
 INSTALLED_HELPER = "/usr/lib/homemesh/homemesh-helper"
-INSTALLED_ROUTE = "/usr/lib/homemesh/homemesh-route"
 
 
 def home():
@@ -119,7 +118,9 @@ def program():
 
 
 def route_command():
-    """The local-network check SSH runs before falling back to a VPN address."""
-    if os.path.exists(INSTALLED_ROUTE):
-        return INSTALLED_ROUTE
-    return f"{sys.executable} {Path(__file__).resolve().parent.parent / 'helper' / 'homemesh-route'}"
+    """The local-network check SSH runs before falling back to a VPN address:
+    the one that came with this HomeMesh, installed or in a checkout."""
+    base = Path(__file__).resolve().parent.parent
+    if (base / "homemesh-route").is_file():  # /usr/lib/homemesh
+        return str(base / "homemesh-route")
+    return f"{sys.executable} {base / 'helper' / 'homemesh-route'}"

@@ -134,8 +134,10 @@ addresses; one whose VPN is off for the moment keeps its address, and another
 address reaches the others by itself. From then on every connection first checks
 the local network (about 40 ms at home; away from home the check gives up
 after about a second) and uses the VPN only when the other computer is not
-there. Away from home, files travel over your home's internet
-uplink, so large files are slower than at home.
+there. A computer that is not in that VPN itself (no Tailscale on it, or
+Tailscale turned off) skips the VPN and the check altogether. Away from home,
+files travel over your home's internet uplink, so large files are slower than
+at home.
 
 The same switch turns Tailscale off on this computer, and asks how:
 - **Turn off** (`homemesh away off`): paired computers then reach it only on

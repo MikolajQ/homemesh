@@ -132,8 +132,10 @@ away`). Gdy komputery są w domu, wymieniają się adresami VPN; wyłączony na
 chwilę VPN nie kasuje adresu, a nowy adres sam dociera do pozostałych. Od tej
 chwili każde połączenie najpierw sprawdza sieć lokalną (w domu około 40 ms; poza
 domem sprawdzenie rezygnuje po mniej więcej sekundzie), a VPN-u używa tylko
-wtedy, gdy drugiego komputera w niej nie ma. Poza domem pliki płyną przez łącze
-internetowe domu, więc duże pliki idą wolniej niż w domu.
+wtedy, gdy drugiego komputera w niej nie ma. Komputer, który sam nie jest w tym
+VPN-ie (nie ma Tailscale albo ma go wyłączonego), pomija VPN i sprawdzanie w
+ogóle. Poza domem pliki płyną przez łącze internetowe domu, więc duże pliki idą
+wolniej niż w domu.
 
 Tym samym przełącznikiem wyłączysz Tailscale na tym komputerze, a okno zapyta,
 jak:

@@ -150,7 +150,7 @@ class WatchTest(WatcherCase):
             self.settle(lambda: seen.reach == reach and not seen.busy)
 
     def test_after_two_breaks_the_vpn_comes_first(self):
-        usual = f'Match originalhost beta.local !exec "{paths.route_command()} beta.local 22"\n'
+        usual = f'Match originalhost beta.local exec "{paths.route_command()} --vpn 100.64.0.7 beta.local 22"\n'
         first = f'Match originalhost beta.local exec "{paths.route_command()} --any 100.64.0.7 22"\n'
         self.watcher.step(0)
         self.break_once()
@@ -159,7 +159,7 @@ class WatchTest(WatcherCase):
         self.break_once()
         self.settle(lambda: first in self.config())
         self.assertNotIn(usual, self.config())
-        self.assertIn("Match originalhost gamma.local !exec", self.config())
+        self.assertIn("Match originalhost gamma.local exec", self.config())
         self.assertEqual(state.load()["roamed"], 12)
         with state.transaction() as st:  # three days later
             peer = st["peers"]["b" * 32]
@@ -217,8 +217,6 @@ class WatchTest(WatcherCase):
 class RouteTest(HomeTestCase):
     def test_ssh_chooses(self):
         """The real ssh, with the real check: which address does it pick?"""
-        self.addCleanup(setattr, paths, "INSTALLED_ROUTE", paths.INSTALLED_ROUTE)
-        paths.INSTALLED_ROUTE = "/none"  # the one in this checkout
         local, vpn = socket.socket(), socket.socket(socket.AF_INET6)
         port = 0
         for server, address in ((local, "127.0.0.1"), (vpn, "::1")):
@@ -240,6 +238,12 @@ class RouteTest(HomeTestCase):
         self.assertEqual(chosen(), "127.0.0.1")
         self.assertEqual(chosen(breaks=[now - 5000]), "127.0.0.1")
         self.assertEqual(chosen(breaks=[now - 5000, now - 900]), "::1")
+        local.close()  # beta is away
+        self.assertEqual(chosen(), "::1")
+        peer["vpn"] = [{"addr": "192.0.2.1", "kind": "VPN"}]  # a VPN this computer is not in
+        self.assertEqual(chosen(), "127.0.0.1")
+        self.assertEqual(chosen(breaks=[now - 5000, now - 900]), "127.0.0.1")
+        peer["vpn"] = [{"addr": "::1", "kind": "VPN"}]
         vpn.close()  # it is off
         self.assertEqual(chosen(breaks=[now - 5000, now - 900]), "127.0.0.1")
 

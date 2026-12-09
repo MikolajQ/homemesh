@@ -116,6 +116,15 @@ class AskTest(HomeTestCase):
         self.answering(lambda note: presence.pong(note, False))  # on, but not sharing
         self.assertEqual(system.reach(peer, "a" * 32).how, None)
 
+    def test_a_vpn_this_computer_is_not_in_is_not_tried(self):
+        tried = []
+        self.addCleanup(setattr, system, "port_open", system.port_open)
+        system.port_open = lambda host, port, timeout=1.5: tried.append(host) or False
+        away = {**card("b", "beta", 10), "address": "192.0.2.9", "port": 1,
+                "vpn": [{"addr": "192.0.2.1", "kind": "VPN"}, {"addr": "127.0.0.9", "kind": "VPN"}]}
+        self.assertEqual(system.reach(away), system.NOWHERE)
+        self.assertEqual(tried, ["127.0.0.9"])
+
     def test_listening_port_is_found_without_connecting(self):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))

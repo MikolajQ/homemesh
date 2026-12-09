@@ -9,7 +9,7 @@ import unittest
 
 from support import ROOT, HomeTestCase, before_release, card
 
-from homemesh import paths, render, state, vpn
+from homemesh import netroute, paths, render, state, vpn
 
 LINKS = [
     {"ifname": "lo", "addr_info": [{"local": "127.0.0.1", "scope": "host"}]},
@@ -107,7 +107,7 @@ class RenderTest(HomeTestCase):
             state.merge(st, [peer, card("c", "gamma", 10)], {}, via="direct")
             render.apply(st)
         config = paths.ssh_config().read_text()
-        match = f'Match originalhost beta.local !exec "{paths.route_command()} beta.local 22"\n' \
+        match = f'Match originalhost beta.local exec "{paths.route_command()} --vpn 100.101.102.103 beta.local 22"\n' \
                 "    HostName 100.101.102.103\n    AddressFamily any\n"
         self.assertIn(match, config)
         self.assertLess(config.index(match), config.index("Host beta.local"))
@@ -129,9 +129,9 @@ def listening_port():
 class RouteTest(unittest.TestCase):
     ROUTE = [sys.executable, str(ROOT / "helper" / "homemesh-route")]
 
-    def route(self, host, port):
+    def route(self, *args):
         started = time.monotonic()
-        code = subprocess.run(self.ROUTE + [host, str(port)], capture_output=True).returncode
+        code = subprocess.run(self.ROUTE + [str(arg) for arg in args], capture_output=True).returncode
         return code, time.monotonic() - started
 
     def test_answers_on_local_network(self):
@@ -152,6 +152,42 @@ class RouteTest(unittest.TestCase):
 
     def test_public_address_is_not_local(self):
         self.assertEqual(self.route("192.0.2.1", 22)[0], 1)  # TEST-NET, not a LAN address
+
+    def test_the_vpn_when_away_and_in_that_vpn(self):
+        with listening_port() as server:
+            port = server.getsockname()[1]
+            self.assertEqual(self.route("--vpn", "127.0.0.2", "127.0.0.1", port)[0], 1)  # at home
+        self.assertEqual(self.route("--vpn", "127.0.0.2", "127.0.0.1", port)[0], 0)  # away
+
+    def test_no_way_to_the_vpn_keeps_the_local_name_at_once(self):
+        code, took = self.route("--vpn", "192.0.2.1", "nie-ma-takiego-komputera.local", 22)
+        self.assertEqual(code, 1)
+        self.assertLess(took, 0.8)  # without even looking the name up
+        code, took = self.route("--any", "192.0.2.1", 22)
+        self.assertEqual(code, 1)
+        self.assertLess(took, 0.8)  # rather than waiting 2.5 s for an answer that cannot come
+
+    def test_wrong_arguments(self):
+        for args in (["--vpn", "127.0.0.2", "x"], ["--vpn", "127.0.0.2", "--any", "x", "22"], ["x", "y"]):
+            self.assertEqual(self.route(*args)[0], 2)
+
+
+class NetrouteTest(unittest.TestCase):
+    def test_the_kernel_knows(self):
+        for address in ("127.0.0.1", "127.0.0.9", "::1"):
+            self.assertTrue(netroute.routed(address), address)
+        # TEST-NET-1 and Yggdrasil's range: the default route at most.
+        for address in ("192.0.2.1", "200:1::1", "not an address", ""):
+            self.assertFalse(netroute.routed(address), address)
+
+    def test_without_netlink_the_address_is_tried(self):
+        saved = netroute.socket.socket
+        self.addCleanup(setattr, netroute.socket, "socket", saved)
+
+        def refuse(*args):
+            raise PermissionError("no netlink in this sandbox")
+        netroute.socket.socket = refuse
+        self.assertTrue(netroute.routed("192.0.2.1"))
 
 
 if __name__ == "__main__":

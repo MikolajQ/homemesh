@@ -45,9 +45,11 @@ def ssh_config_text(st, names):
         tunnels = peer.get("vpn") or []
         if tunnels:
             # Away from home: when the computer does not answer on the local
-            # network, use its VPN address. This block comes first because
-            # SSH keeps the first value it finds for each option.
-            through, test = tunnels[0]["addr"], f'!exec "{paths.route_command()} {local} {peer["port"]}"'
+            # network, use its VPN address, if this computer is in that VPN.
+            # This block comes first because SSH keeps the first value it
+            # finds for each option.
+            through = tunnels[0]["addr"]
+            test = f'exec "{paths.route_command()} --vpn {through} {local} {peer["port"]}"'
             if breaks.breaking(peer):  # the other way round: the VPN if it works
                 test = f'exec "{paths.route_command()} --any {through} {peer["port"]}"'
             lines += [
