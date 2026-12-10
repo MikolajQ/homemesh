@@ -2,8 +2,8 @@
 
 Started by message-serve (message.py) inside the desktop, with the text on
 standard input. Dark, large and plain; a click or Esc closes it. With a
-time limit it counts down, but only while the screen is unlocked: a message
-that arrives at a locked computer waits to be seen.
+time limit it counts down (a small number in a corner), but only while the
+screen is unlocked: a message that arrives at a locked computer waits to be seen.
 """
 
 import argparse
@@ -22,7 +22,7 @@ from .i18n import _  # noqa: E402
 CSS = """
 window.notice { background-color: #101317; color: #f4f4f4; }
 .notice-from { color: alpha(#f4f4f4, 0.72); }
-.notice-hint { color: alpha(#f4f4f4, 0.5); }
+.notice-corner { color: alpha(#f4f4f4, 0.32); }
 """
 CLOSE_KEYS = (Gdk.KEY_Escape, Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space)
 
@@ -39,14 +39,14 @@ def sizes_css(index, height, text):
     attributes: GTK measures max-width-chars in the widget's own font."""
     return (f".notice-m{index} .notice-text {{ font-size: {text_size(text, height)}px; }}\n"
             f".notice-m{index} .notice-from {{ font-size: {max(14, int(height * 0.03))}px; }}\n"
-            f".notice-m{index} .notice-hint {{ font-size: {max(12, int(height * 0.018))}px; }}\n")
+            f".notice-m{index} .notice-corner {{ font-size: {max(11, int(height * 0.013))}px; }}\n")
 
 
 class Notice(Gtk.Application):
     def __init__(self, text, seconds, sender):
         super().__init__(application_id=APP_ID + ".Message", flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.text, self.left, self.sender = text, seconds, sender
-        self.windows, self.hints = [], []
+        self.windows, self.counters = [], []
         self.bus = desktop.session_bus(os.environ)
         self.told = False
 
@@ -66,7 +66,7 @@ class Notice(Gtk.Application):
             else:
                 window.fullscreen()
             window.present()
-        self._hint()
+        self._count()
         if self.left:
             GLib.timeout_add_seconds(1, self._tick)
         GLib.idle_add(self._shown)
@@ -91,12 +91,18 @@ class Notice(Gtk.Application):
             sender = Gtk.Label(label=_("from {name}").format(name=self.sender))
             sender.add_css_class("notice-from")
             body.append(sender)
-        hint = Gtk.Label(valign=Gtk.Align.END, halign=Gtk.Align.CENTER, margin_bottom=int(height * 0.04))
-        hint.add_css_class("notice-hint")
-        self.hints.append(hint)
         overlay = Gtk.Overlay()
         overlay.set_child(body)
-        overlay.add_overlay(hint)
+        margin = max(8, int(height * 0.02))
+        # Small and dim in the corners: the message itself is what matters.
+        counter = Gtk.Label(valign=Gtk.Align.END, halign=Gtk.Align.START, margin_start=margin,
+                            margin_bottom=margin)
+        escape = Gtk.Label(label="Esc", valign=Gtk.Align.END, halign=Gtk.Align.END, margin_end=margin,
+                           margin_bottom=margin)
+        for corner in (counter, escape):
+            corner.add_css_class("notice-corner")
+            overlay.add_overlay(corner)
+        self.counters.append(counter)
         window.set_child(overlay)
         click = Gtk.GestureClick()
         click.connect("released", lambda *_a: self.quit())
@@ -124,26 +130,20 @@ class Notice(Gtk.Application):
         os.close(null)
         return False
 
-    def _hint(self, waiting=False):
-        close = _("Click or press Esc to close")
-        if not self.left:
-            text = close
-        elif waiting:
-            text = _("The countdown starts when the screen is unlocked") + " · " + close
-        else:
-            text = _("Disappears in {seconds} s").format(seconds=self.left) + " · " + close
-        for hint in self.hints:
-            hint.set_text(text)
+    def _count(self):
+        """Seconds left, bare, in the bottom left corner; nothing without a time limit.
+        While the screen is locked the number simply stands still."""
+        for counter in self.counters:
+            counter.set_text(str(self.left) if self.left else "")
 
     def _tick(self):
         if desktop.locked(self.bus):
-            self._hint(waiting=True)
             return True
         self.left -= 1
         if self.left <= 0:
             self.quit()
             return False
-        self._hint()
+        self._count()
         return True
 
 

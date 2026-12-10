@@ -918,20 +918,56 @@ class MessageDialog(Dialog):
         scrolled.add_css_class("frame")
         self.durations = list(message.SECONDS)
         chosen = remembered.get("seconds", message.DEFAULT_SECONDS)
-        if chosen not in self.durations:
+        if not isinstance(chosen, int) or isinstance(chosen, bool) or not 0 <= chosen <= message.MAX_SECONDS:
             chosen = message.DEFAULT_SECONDS
-        self.duration = Gtk.DropDown.new_from_strings([duration_text(seconds) for seconds in self.durations])
-        self.duration.set_selected(self.durations.index(chosen))
+        self.duration = Gtk.DropDown.new_from_strings([duration_text(seconds) for seconds in self.durations]
+                                                      + [_("Custom…")])
+        # Custom: a number, in seconds or minutes, up to message.MAX_SECONDS.
+        self.amount = Gtk.SpinButton.new_with_range(1, message.MAX_SECONDS, 1)
+        self.amount.set_numeric(True)
+        self.unit = Gtk.DropDown.new_from_strings([_("seconds"), _("minutes")])
+        self.unit.connect("notify::selected", lambda *_a: self._unit_changed())
+        self.custom = hbox(6, self.amount, self.unit)
+        self.duration.set_selected(self.durations.index(chosen) if chosen in self.durations
+                                   else len(self.durations))
+        # The custom field starts from the same time: in minutes when it is whole minutes.
+        start = chosen or message.DEFAULT_SECONDS
+        minutes = start % 60 == 0
+        self.unit.set_selected(1 if minutes else 0)
+        self._unit_changed()
+        self.amount.set_value(start // 60 if minutes else start)
+        self.duration.connect("notify::selected", lambda *_a: self._duration_changed())
+        self._duration_changed()
         self.sender = Gtk.CheckButton(label=_("Show who sends it: “from {name}”").format(name=hostname()),
                                       active=remembered.get("sender", True))
         self.status = label("", "dim", "small", wrap=True)
         self.content(label(_("A message across the whole screen of {name}").format(name=peer["name"]), "big",
                            wrap=True),
-                     scrolled, hbox(10, label(_("Disappears after")), self.duration), self.sender, self.status)
+                     scrolled, hbox(10, label(_("Disappears after")), self.duration, self.custom), self.sender,
+                     self.status)
         self.add_button(_("Cancel"), self.close)
         self.send = self.add_button(_("Send"), self._send, "suggested-action")
         self._update()
         self.set_focus(self.text)
+
+    def _duration_changed(self):
+        custom = self.duration.get_selected() >= len(self.durations)
+        self.custom.set_visible(custom)
+        if custom:
+            self.amount.grab_focus()
+
+    def _unit_changed(self):
+        per = 60 if self.unit.get_selected() == 1 else 1
+        self.amount.set_range(1, message.MAX_SECONDS // per)
+
+    def seconds(self):
+        """The chosen time: one from the list, or the custom number in its unit."""
+        index = self.duration.get_selected()
+        if index < len(self.durations):
+            return self.durations[index]
+        self.amount.update()
+        per = 60 if self.unit.get_selected() == 1 else 1
+        return min(int(self.amount.get_value()) * per, message.MAX_SECONDS)
 
     def _words(self):
         buffer = self.text.get_buffer()
@@ -951,7 +987,7 @@ class MessageDialog(Dialog):
         return False
 
     def _send(self):
-        words, seconds = self._words(), self.durations[self.duration.get_selected()]
+        words, seconds = self._words(), self.seconds()
         with_sender = self.sender.get_active()
         with state.transaction() as st:
             st["message"] = {"seconds": seconds, "sender": with_sender}

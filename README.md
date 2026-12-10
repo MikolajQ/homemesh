@@ -231,12 +231,14 @@ and both work only when that computer is reachable and has HomeMesh 0.9 or
 later.
 
 **Send a message…** shows your text across the whole screen of the other
-computer, in white on dark, on every monitor: for 5 or 10 seconds, half a
-minute, a minute, five minutes, or until someone clicks or presses Esc.
-*Show who sends it* adds *from laptop* underneath. When that screen is
-locked, the window says so here and the countdown there waits for the
-screen to be unlocked. In a terminal: `homemesh message laptop "Dinner is
-ready" --seconds 30`.
+computer, in white on dark, on every monitor: for 5, 10, 15, 30 or 45
+seconds, a minute, five minutes, a time of your own up to an hour (*Custom…*,
+in seconds or minutes), or until someone clicks or presses Esc. Nothing else
+there draws the eye: only the seconds left, small and dim in the bottom left
+corner, and a small *Esc* in the bottom right. *Show who sends it* adds *from
+laptop* underneath. When that screen is locked, the window says so here and
+the countdown there waits for the screen to be unlocked. In a terminal:
+`homemesh message laptop "Dinner is ready" --seconds 30`.
 
 **Show the screen…** opens a window with the other computer's screen. It is
 pictures, not video: the window asks for one picture at a time, and the

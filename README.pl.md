@@ -233,10 +233,13 @@ Oba są w menu ⋮ połączonego komputera, obok *Usuń z grupy…*, i działaj�
 tamten komputer jest osiągalny i ma HomeMesh 0.9 lub nowszy.
 
 **Wyślij komunikat…** pokazuje twój tekst na całym ekranie drugiego komputera,
-białym na ciemnym tle, na każdym monitorze: przez 5 lub 10 sekund, pół
-minuty, minutę, pięć minut albo aż ktoś kliknie lub naciśnie Esc. *Pokaż, kto
-wysyła* dodaje pod spodem *od laptop*. Gdy tamten ekran jest zablokowany, okno
-mówi o tym tutaj, a odliczanie tam czeka na odblokowanie. W terminalu:
+białym na ciemnym tle, na każdym monitorze: przez 5, 10, 15, 30 lub 45 sekund,
+minutę, pięć minut, własny czas do godziny (*Własny…*, w sekundach albo
+minutach) albo aż ktoś kliknie lub naciśnie Esc. Nic więcej nie odciąga tam
+uwagi: tylko liczba pozostałych sekund, mała i przygaszona w lewym dolnym
+rogu, i małe *Esc* w prawym. *Pokaż, kto wysyła* dodaje pod spodem *od
+laptop*. Gdy tamten ekran jest zablokowany, okno mówi o tym tutaj, a
+odliczanie tam czeka na odblokowanie. W terminalu:
 `homemesh message laptop "Obiad gotowy" --seconds 30`.
 
 **Pokaż ekran…** otwiera okno z ekranem drugiego komputera. To obrazy, nie

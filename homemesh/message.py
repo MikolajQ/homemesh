@@ -21,7 +21,7 @@ from .util import NAME_RE
 MARK = "HOMEMESH-MESSAGE "
 LIMIT = 2000  # characters
 MAX_SECONDS = 3600
-SECONDS = (5, 10, 30, 60, 300, 0)  # what the window offers; 0 is "until closed"
+SECONDS = (5, 10, 15, 30, 45, 60, 300, 0)  # what the window offers; 0 is "until closed"
 DEFAULT_SECONDS = 10
 MAX_INPUT = 64 * 1024
 SHOW_WAIT = 10  # seconds for the window to come up
