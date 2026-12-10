@@ -460,7 +460,8 @@ systemd (OpenRC, runit, s6, dinit) są napisane, ale jeszcze nie sprawdzone na
 xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 są napisane, ale
 jeszcze nie sprawdzone na tych pulpitach. Zaproszenia są sprawdzone na
 prywatnych instancjach sshd i w oknie, jeszcze nie między dwoma prawdziwymi
-komputerami w różnych miejscach. Zgłoszenia mile widziane.
+komputerami w różnych miejscach; tak samo własne nazwy i uprawnienia dla
+każdego komputera osobno. Zgłoszenia mile widziane.
 
 ## Odinstalowanie
 

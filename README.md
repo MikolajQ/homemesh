@@ -454,7 +454,8 @@ real. Messages and the screen have been tried on labwc and through the
 ScreenCast portal of xdg-desktop-portal-wlr; GNOME's portal, KDE's spectacle
 and X11 are written but not yet tested on those desktops. Invitations are
 tested with private sshd instances and in the window, not yet between two
-real computers in different places. Reports are welcome.
+real computers in different places; so are names of your own and permissions
+for one computer at a time. Reports are welcome.
 
 ## Uninstall
 

@@ -71,6 +71,11 @@ sandbox. Whatever is missing is installed with one button.
 - **A terminal on the other computer**: one click logs in to it in your own
   terminal program. On by default with the whole home folder, under a red
   warning with *Turn off* right in the window.
+- **Names of your own**: call a computer “Anna's laptop” in the window and on
+  its bookmark in the file manager, on this computer only.
+- **Each computer its own rights**: let one computer do less than the others
+  (no files, no terminal, not this screen, no messages from it), each on or
+  off by itself; it hides what it may not do.
 - **A message across the screen**: your text in large letters across the
   whole screen of another computer, for seconds or until someone clicks;
   “from laptop” underneath if you like. Waits while that screen is locked.
@@ -106,7 +111,10 @@ man in the middle has a one-in-a-million chance of matching codes. Keys are
 written with `from=` limited to private addresses and the peer's VPN
 addresses and `restrict` (no forwarding), plus `pty` when commands are
 allowed or a forced `homemesh gate` (SFTP and syncing only) when they are
-not; host keys are pinned with `HostKeyAlias`. Members gossip their
+not. A computer allowed less than the others goes through `homemesh gate
+ID`, which answers each request by whose key it is, and both sides tell
+each other what they grant whenever they sync; host keys are pinned with
+`HostKeyAlias`. Members gossip their
 cards (keys, home folder, VPN addresses) over `ssh … homemesh sync-serve`,
 with newest-wins merging and dated tombstones. Away from home, a
 `Match originalhost … !exec` block falls back to the VPN address when a
@@ -119,9 +127,8 @@ bookmarks and KDE's places and ends with the Wayland or X11 display. A root
 helper behind polkit configures sshd (keys only), the firewall and mDNS, and
 installs missing packages. An invitation carries a random 128-bit key;
 instead of the code, both sides prove they know it with an HMAC over the
-whole exchange, so the key never travels. 254 tests, including simulated
-computers with
-private sshd instances.
+whole exchange, so the key never travels. 269 tests, including simulated
+computers with private sshd instances.
 
 ### Keywords
 
@@ -192,6 +199,11 @@ do odczytu, podawane z piaskownicy. Czego brakuje, instaluje jeden przycisk.
 - **Terminal na drugim komputerze**: jedno kliknięcie loguje do niego w twoim
   programie terminala. Domyślnie włączony przy całym katalogu domowym, pod
   czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie.
+- **Własne nazwy**: nazwij komputer „Laptop Ani” w oknie i na jego zakładce w
+  menedżerze plików, tylko na tym komputerze.
+- **Każdy komputer z osobnymi uprawnieniami**: pozwól jednemu komputerowi mniej
+  niż pozostałym (bez plików, bez terminala, bez tego ekranu, bez komunikatów
+  od niego), każde włączane osobno; on chowa to, czego mu nie wolno.
 - **Komunikat na cały ekran**: twój tekst dużymi literami na całym ekranie
   drugiego komputera, przez kilka sekund albo aż ktoś kliknie; pod spodem,
   jeśli chcesz, „od laptop”. Czeka, gdy tamten ekran jest zablokowany.
@@ -227,8 +239,11 @@ Bluetooth, więc atakujący pośrodku ma jedną szansę na milion na zgodne kody
 Klucze trafiają do authorized_keys z `from=` ograniczonym do adresów
 prywatnych i adresów VPN danego komputera oraz z `restrict` (bez
 przekierowań), do tego `pty`, gdy polecenia są dozwolone, albo wymuszone
-`homemesh gate` (tylko SFTP i synchronizacja), gdy nie są; klucze hostów są
-przypięte przez `HostKeyAlias`. Członkowie wymieniają się kartami (klucze, katalog domowy,
+`homemesh gate` (tylko SFTP i synchronizacja), gdy nie są. Komputer z
+mniejszymi uprawnieniami niż pozostałe idzie przez `homemesh gate ID`, które
+rozpatruje każde żądanie według tego, czyj to klucz, a obie strony mówią sobie
+przy każdym uzgadnianiu, na co pozwalają; klucze hostów są przypięte przez
+`HostKeyAlias`. Członkowie wymieniają się kartami (klucze, katalog domowy,
 adresy VPN) przez `ssh … homemesh sync-serve`; wygrywa nowsza karta, a
 usunięcia zostawiają datowane ślady. Poza domem blok
 `Match originalhost … !exec` przełącza na adres VPN, gdy szybkie sprawdzenie
@@ -241,7 +256,7 @@ utrzymuje dopiski „(off)” w zakładkach GTK i miejscach KDE i kończy się r
 Waylandem albo X11. Pomocnik z uprawnieniami roota za polkit ustawia sshd
 (tylko klucze), zaporę i mDNS oraz instaluje brakujące pakiety. Zaproszenie
 niesie losowy klucz 128-bitowy; zamiast kodu obie strony udowadniają, że go
-znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 254 testy, w
+znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 269 testów, w
 tym symulowane komputery z prywatnymi instancjami sshd.
 
 ### Słowa kluczowe
