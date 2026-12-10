@@ -16,7 +16,7 @@ import shlex
 import shutil
 from pathlib import Path
 
-from . import paths, share
+from . import paths, share, state
 from .i18n import _
 
 # How each terminal takes a command:
@@ -115,8 +115,9 @@ def wrap(terminal, command):
 def offered(peer):
     """Show the Terminal button for this peer? Not where it was turned off.
     Its card says so from 0.8 on; older versions have no such setting and
-    allow commands with the whole home folder shared."""
-    return peer.get("shell") is not False
+    allow commands with the whole home folder shared. From 0.13 on it also
+    says whether it lets this very computer run commands (state.lets_us)."""
+    return peer.get("shell") is not False and state.lets_us(peer, "shell")
 
 
 def ssh_command(alias):

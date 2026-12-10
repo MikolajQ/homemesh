@@ -33,8 +33,17 @@ CARD_FIELDS = ("id", "name", "user", "home", "userkey", "hostkey", "port", "upda
 # What this computer knows about a peer that is not on its card, and never
 # leaves this computer. "knows_us": True once the peer took our key or answered
 # our question (presence.py), False while it refuses our key: it has not
-# learned about this computer yet (letters.py).
-LOCAL_FIELDS = ("via", "added", "automount", "breaks", "knows_us")
+# learned about this computer yet (letters.py). "label": the name the person
+# gave it here, shown instead of its own. "may": what the person lets it do
+# here, beyond what the sharing settings allow everyone (share.grants); only
+# what it may not is stored. "lets_us": what it lets this computer do there,
+# as it said when we last synced (sync.py); missing from older versions.
+LOCAL_FIELDS = ("via", "added", "automount", "breaks", "knows_us", "label", "may", "lets_us")
+
+# What a computer may do on another, each turned off by itself: browse and
+# change files, run commands (a terminal), look at the screen, show messages.
+KINDS = ("files", "shell", "screen", "message")
+LABEL_MAX = 60
 
 
 def new_state():
@@ -248,9 +257,86 @@ def view(st):
 
 
 def find_peer(st, text):
-    """A peer by name, name.local or (a prefix of) its id."""
+    """A peer by name, name.local, the name given to it here, or (a prefix of) its id."""
+    given = " ".join(text.split()).casefold()
     text = text.lower().removesuffix(".local")
     for pid, peer in st["peers"].items():
         if peer["name"] == text or (len(text) >= 6 and pid.startswith(text)):
             return pid, peer
+    for pid, peer in st["peers"].items():
+        if peer.get("label") and peer["label"].casefold() == given:
+            return pid, peer
     return None, None
+
+
+# ------------------------------------------------- names and permissions
+
+def shown(peer):
+    """The name to show for a peer: the one given to it here, or its own."""
+    label = peer.get("label")
+    return label if isinstance(label, str) and label else peer["name"]
+
+
+def clean_label(text):
+    """A name given to a computer: any text on one line, spaces squeezed.
+    Returns "" for none; ValueError when it is too long or has control characters."""
+    if not isinstance(text, str):
+        raise ValueError("label")
+    text = " ".join(text.split())
+    from .render import OFF_MARK  # render imports this module
+    while text.startswith(OFF_MARK.strip()):  # it would read as the mark of a computer that is off
+        text = text[len(OFF_MARK.strip()):].strip()
+    if len(text) > LABEL_MAX or not text.isprintable():
+        raise ValueError("label")
+    return text
+
+
+def set_label(st, pid, text):
+    """Give a peer a name of our own; "" or its own name: back to that."""
+    peer = st["peers"][pid]
+    text = clean_label(text)
+    if text and text != peer["name"]:
+        peer["label"] = text
+    else:
+        peer.pop("label", None)
+
+
+def may(peer):
+    """What the person lets this peer do here, before the sharing settings."""
+    own = peer.get("may") if isinstance(peer.get("may"), dict) else {}
+    return {kind: own.get(kind) is not False for kind in KINDS}
+
+
+def set_may(st, pid, allowed):
+    """allowed: {kind: bool}; returns True if anything changed. Commands go
+    with files: whoever runs commands reaches every file anyway."""
+    peer = st["peers"][pid]
+    before = may(peer)
+    after = dict(before, **{kind: bool(allowed[kind]) for kind in KINDS if kind in allowed})
+    if not after["files"]:
+        after["shell"] = False
+    denied = {kind: False for kind in KINDS if not after[kind]}
+    if denied:
+        peer["may"] = denied
+    else:
+        peer.pop("may", None)
+    return after != before
+
+
+def lets_us(peer, kind):
+    """Does that computer let this one do `kind` there? True when it has not
+    said (before 0.13, or not synced since): then its card says."""
+    told = peer.get("lets_us")
+    return not (isinstance(told, dict) and told.get(kind) is False)
+
+
+def take_grants(st, pid, grants):
+    """What a peer says it lets this computer do. True if anything changed."""
+    peer = st["peers"].get(pid)
+    if peer is None or not isinstance(grants, dict):
+        return False
+    told = {kind: grants[kind] for kind in KINDS if isinstance(grants.get(kind), bool)}
+    if len(told) != len(KINDS) or peer.get("lets_us") == told:
+        return False
+    peer["lets_us"] = told
+    return True

@@ -27,7 +27,7 @@ class ServeTest(HomeTestCase):
         code, answer, show = self.serve({"text": " Obiad! ", "seconds": 30, "from": "beta"})
         self.assertEqual((code, answer), (0, {"shown": True, "locked": False}))
         command, env, text = show.call_args[0]
-        self.assertEqual(command[-4:], ["--seconds", "30", "--from", "beta"])
+        self.assertEqual(command[-3:], ["--seconds", "30", "--from=beta"])
         self.assertEqual(text, "Obiad!")
 
     def test_an_unknown_sender_is_left_out(self):

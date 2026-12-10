@@ -10,7 +10,7 @@ import re
 import urllib.parse
 import xml.dom.minidom
 
-from . import APP_ID, breaks, keys, paths, share
+from . import APP_ID, breaks, keys, paths, share, state
 from .i18n import _
 from .util import LAN_NETS, read_text, write_if_changed, write_text
 
@@ -93,23 +93,28 @@ def known_hosts_text(st, names):
     return "".join(line + "\n" for line in lines)
 
 
-def key_options(st, peer):
+def key_options(st, pid, peer):
     """From the local network, or from this peer's own VPN addresses.
 
     Never any forwarding (ports, agent, X11): `restrict`. Whole home with
     the terminal: commands and a terminal (`pty`). Otherwise the gate: SFTP
     (inside the sandbox for chosen folders) and group syncing, nothing else.
+    A peer allowed less than the others always goes through the gate, with
+    its id: the gate then knows whose request it is (share.gate).
     """
     sources = LAN_NETS + ("127.0.0.0/8",) + tuple(item["addr"] for item in peer.get("vpn") or [])
     options = 'from="' + ",".join(sources) + '",restrict'
-    if share.allows_commands(share.current(st)):
-        return options + ",pty"
-    return options + f',command="{share.gate_command()}"'
+    shell = share.grants(share.current(st), peer)["shell"]
+    if shell:
+        options += ",pty"
+    if not share.restricted(peer):
+        return options if shell else options + f',command="{share.gate_command()}"'
+    return options + f',command="{share.gate_command()} {pid}"'
 
 
 def authorized_keys_text(st, current):
     kept = [line for line in current.splitlines() if not KEY_MARK_RE.search(line)]
-    ours = [f"{key_options(st, peer)} {peer['userkey']} homemesh:{pid} {peer['name']}"
+    ours = [f"{key_options(st, pid, peer)} {peer['userkey']} homemesh:{pid} {peer['name']}"
             for pid, peer in sorted(st["peers"].items())]
     lines = kept + ours
     return "".join(line + "\n" for line in lines)
@@ -157,8 +162,10 @@ def with_mark(label, off):
     return OFF_MARK + name if off else name
 
 
-def gtk_bookmarks(st, desired, marks):
-    """desired: {uri: (label, peer id)}; marks: {peer id: is it off}"""
+def gtk_bookmarks(st, desired, marks, relabel=()):
+    """desired: {uri: (label, peer id)}; marks: {peer id: is it off};
+    relabel: peers whose bookmark takes the label even where it has one:
+    the person has just named the computer in HomeMesh."""
     path = paths.gtk_bookmarks()
     current = read_text(path)
     ours_before = set(st.get("bookmarks", []))
@@ -168,6 +175,8 @@ def gtk_bookmarks(st, desired, marks):
         if url in ours_before or url in desired:
             if url in desired and url not in present:
                 name, pid = desired[url]
+                if pid in relabel:
+                    label = with_mark(name, label.startswith(OFF_MARK))
                 out.append(f"{url} {with_mark(label or name, marks.get(pid))}")
                 present.add(url)
             continue
@@ -196,7 +205,7 @@ def _kde_block(url, label, pid, with_icon):
             " </bookmark>\n")
 
 
-def kde_places(st, desired, marks):
+def kde_places(st, desired, marks, relabel=()):
     """Same as gtk_bookmarks, for KDE. Only if the person uses KDE already."""
     path = paths.kde_places()
     current = read_text(path)
@@ -212,8 +221,14 @@ def kde_places(st, desired, marks):
         url = html.unescape(href.group(1)) if href else ""
         if url in desired and url not in present:
             present.add(url)
-            return KDE_TITLE_RE.sub(lambda title: title[1] + html.escape(with_mark(
-                html.unescape(title[2]), marks.get(desired[url][1])), quote=False) + title[3], block, 1)
+            name, pid = desired[url]
+
+            def title(match):
+                label = html.unescape(match[2])
+                if pid in relabel:
+                    label = with_mark(name, label.startswith(OFF_MARK))
+                return match[1] + html.escape(with_mark(label, marks.get(pid)), quote=False) + match[3]
+            return KDE_TITLE_RE.sub(title, block, 1)
         return ""
 
     text = KDE_BOOKMARK_RE.sub(keep, current)
@@ -252,15 +267,18 @@ def autostart(present):
     ]))
 
 
-def bookmarks(st, marks):
-    """marks: {peer id: is it off}; a peer that is not there keeps the mark it has."""
+def bookmarks(st, marks, relabel=()):
+    """marks: {peer id: is it off}; a peer that is not there keeps the mark it has.
+    No bookmark for a peer that does not share its files with this computer."""
     names = aliases(st)
-    desired = {peer_uri(peer, names[pid]): (peer["name"], pid) for pid, peer in st["peers"].items()}
-    gtk_bookmarks(st, desired, marks)
-    kde_places(st, desired, marks)
+    desired = {peer_uri(peer, names[pid]): (state.shown(peer), pid) for pid, peer in st["peers"].items()
+               if state.lets_us(peer, "files")}
+    gtk_bookmarks(st, desired, marks, relabel)
+    kde_places(st, desired, marks, relabel)
 
 
-def apply(st):
+def apply(st, relabel=()):
+    """relabel: peers just named here, whose bookmarks take the new name."""
     keys.ensure_identity()
     names = aliases(st)
     peers = st["peers"]
@@ -279,5 +297,5 @@ def apply(st):
 
     login = st.get("login", True)
     # Without the watcher nobody would take the marks off.
-    bookmarks(st, {} if login else dict.fromkeys(peers, False))
+    bookmarks(st, {} if login else dict.fromkeys(peers, False), relabel)
     autostart(bool(peers) and login)

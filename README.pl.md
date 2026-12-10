@@ -27,6 +27,8 @@ SSH/SFTP, które ma każdy Linux.
 | **Wybierasz, co udostępniasz** | Cały katalog domowy albo tylko wybrane foldery, każdy do odczytu i zapisu albo tylko do odczytu. Wybrane foldery idą z piaskownicy: reszty katalogu domowego, kluczy i systemu po prostu tam nie ma. |
 | **Terminal na drugim komputerze** | Przycisk terminala obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
 | **Komunikat na cały ekran** | *Wyślij komunikat…* w menu ⋮ komputera pokazuje twój tekst dużymi literami na całym jego ekranie, na ciemnym tle, tak długo, jak wybierzesz, albo aż ktoś kliknie. Pod spodem, jeśli chcesz, *od laptop*. |
+| **Własne nazwy** | *Zmień nazwę…* w menu ⋮ komputera nadaje mu dowolną nazwę, na przykład *Laptop Ani*: w oknie i w panelu bocznym menedżera plików, tylko na tym komputerze. |
+| **Każdy komputer z osobnymi uprawnieniami** | *Uprawnienia…* w tym samym menu pozwalają jednemu komputerowi mniej niż pozostałym: bez plików, bez terminala, bez tego ekranu, bez komunikatów od niego, każde włączane osobno. Ten komputer chowa to, czego mu nie wolno. |
 | **Podgląd ekranu** | *Pokaż ekran…* otwiera podgląd ekranu drugiego komputera na żywo: obraz mniej więcej co sekundę, tylko gdy coś się zmieniło, mniejszy i rzadszy przy wolnej sieci. Powiadomienie na tamtym ekranie mówi, kto ogląda, a każdy komputer może to wyłączyć. |
 | **Poza domem** | Jedno kliknięcie ustawia Tailscale: HomeMesh go instaluje, uruchamia i otwiera stronę logowania, bez żadnych poleceń. Masz już NetBird, ZeroTier, Yggdrasil, Nebula albo WireGuard? Wykryje je sam. Połączenie idzie przez sieć lokalną, gdy się da, a w przeciwnym razie przez VPN; zakładki zostają te same. |
 | **Radzi sobie z niestabilną siecią** | Gdy sieć lokalna gubi drogę między dwoma komputerami (na przykład mesh Wi-Fi, który z opóźnieniem zauważa, że laptop się przeniósł), połączenia idą najpierw przez VPN, dopóki nie będzie spokoju przez trzy dni: w domu mniej więcej tak samo szybko, a otwarte foldery zostają otwarte. Okno o tym mówi i podpowiada, [co pomaga](docs/local-network.pl.md). |
@@ -227,6 +229,41 @@ foot, Alacritty, xterm…). Znika przy komputerach z wyłączonym terminalem;
 HomeMesh sprzed 0.8 nie ma tego ustawienia i przy całym katalogu domowym
 pozwala na polecenia.
 
+## Każdy komputer osobno
+
+**Zmień nazwę…** w menu ⋮ połączonego komputera nadaje mu własną nazwę:
+dowolny tekst do 60 znaków, na przykład *Laptop Ani – kuchnia*. Widać ją w
+oknie, w `homemesh status` i na zakładce w panelu bocznym menedżera plików
+(GTK i Dolphin), tylko na tym komputerze: w sieci komputer zachowuje swoją
+nazwę, a jego adres (`sftp://laptop.local/…`) się nie zmienia. Zakładka, której
+nazwę zmienisz w menedżerze plików, zachowuje twoją nazwę do następnej zmiany
+tutaj. Pusta nazwa przywraca własną nazwę komputera.
+
+**Uprawnienia…** pozwalają jednemu komputerowi mniej, niż *Co widzą inne
+komputery* pozwala wszystkim:
+- **Przeglądać i zmieniać pliki**: po wyłączeniu nie dostaje żadnego SFTP;
+- **Uruchamiać polecenia (terminal)**: idzie w parze z plikami, bo kto
+  uruchamia polecenia, i tak sięga do każdego pliku;
+- **Oglądać ten ekran**;
+- **Wyświetlać komunikaty na tym ekranie**: po wyłączeniu jego komunikaty są
+  odrzucane.
+
+Klucz komputera z ograniczeniami przechodzi w `authorized_keys` przez
+`homemesh gate ID`, więc bramka wie, czyje to żądanie, i rozpatruje każde
+osobno; polecenia, jeśli wolno, idą przez twoją powłokę logowania tak jak bez
+bramki. Odebranie plików albo poleceń zamyka foldery, które ten komputer ma
+otwarte, więc działa od razu (komputery bez ograniczeń mogą też musieć otworzyć
+swoje ponownie: ich połączeń nie da się odróżnić). Okno wypisuje ograniczenia
+pod *Co widzą inne komputery*.
+Komputer, któremu wolno uruchamiać polecenia, może obejść pozostałe
+ograniczenia (uruchamia programy jako ty), więc dla niego są one kwestią
+dobrych obyczajów, nie murem.
+
+Oba komputery mówią sobie przy każdym uzgadnianiu, na co pozwalają, więc drugi
+chowa *Otwórz*, terminal, *Pokaż ekran…* albo *Wyślij komunikat…* i usuwa
+zakładkę, dopóki nie dostaje plików. Wymaga to HomeMesh 0.13 po obu stronach;
+starsza wersja zobaczy zamiast tego odmowę.
+
 ## Komunikaty i ekran
 
 Oba są w menu ⋮ połączonego komputera, obok *Usuń z grupy…*, i działają, gdy
@@ -297,6 +334,8 @@ pulpitu także bez systemd: HomeMesh znajduje go wśród procesów twojej sesji.
     homemesh away off --uninstall    # wyloguj i usuń Tailscale
     homemesh message NAZWA TEKST [--seconds N] [--anonymous]
     homemesh screen NAZWA [-o PLIK]  # zapisz zrzut ekranu tamtego komputera
+    homemesh nickname NAZWA [NOWA NAZWA|--reset]   # własna nazwa tamtego komputera
+    homemesh access NAZWA [files|terminal|screen|messages on|off]   # co może tutaj
     homemesh reset           # opuść grupę i usuń ustawienia HomeMesh
 
 ## Jak to działa
@@ -391,6 +430,10 @@ zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
   tam programów, a z włączonym terminalem (domyślnie) uruchamiają je wprost.
   Łącz tylko własne komputery albo udostępniaj wybrane foldery.
 - Klucze połączonych komputerów nie przekierowują portów, agenta SSH ani X11.
+- To, czego jednemu komputerowi nie wolno (*Uprawnienia…*), odrzuca ta strona,
+  bramką, przez którą idzie jego klucz; to, co chowa jego okno, oszczędza
+  tylko odmowy. Komputer, któremu wolno uruchamiać polecenia, może obejść
+  resztę.
 - Połączone komputery mogą oglądać ten ekran, chyba że to wyłączysz; dopóki
   oglądają, powiadomienie mówi, kto. Jako nadawca komunikatu pojawia się tylko
   nazwa komputera z grupy, nigdy dowolny tekst.

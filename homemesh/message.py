@@ -14,7 +14,7 @@ import select
 import subprocess
 import sys
 
-from . import desktop, paths, remote, state
+from . import desktop, paths, remote, share, state
 from .i18n import _
 from .util import NAME_RE
 
@@ -51,7 +51,7 @@ def send(alias, peer, text, seconds, sender=None, timeout=30):
                               input=json.dumps(request).encode() + b"\n", capture_output=True,
                               timeout=timeout)
     except subprocess.TimeoutExpired:
-        return False, _("{name} did not answer.").format(name=peer["name"])
+        return False, _("{name} did not answer.").format(name=state.shown(peer))
     except OSError as error:
         return False, str(error)
     answer = _answer(done.stdout)
@@ -60,8 +60,14 @@ def send(alias, peer, text, seconds, sender=None, timeout=30):
     if answer.get("shown"):
         return True, bool(answer.get("locked"))
     if answer.get("error") == "no-desktop":
-        return False, _("Nobody is logged in to a desktop on {name}.").format(name=peer["name"])
-    return False, _("{name} did not take the message.").format(name=peer["name"])
+        return False, _("Nobody is logged in to a desktop on {name}.").format(name=state.shown(peer))
+    if answer.get("error") == "refused":
+        return False, refused_text(peer)
+    return False, _("{name} did not take the message.").format(name=state.shown(peer))
+
+
+def refused_text(peer):
+    return _("{name} does not take messages from this computer.").format(name=state.shown(peer))
 
 
 def _answer(output):
@@ -80,8 +86,24 @@ def _reply(stdout, answer):
     stdout.flush()
 
 
-def serve(stdin=None, stdout=None):
-    """The other end of send(): run by SSH for a paired computer."""
+def sender_name(st, claimed, caller=None):
+    """Who sends it, as this computer calls it: the name given to that
+    computer here, or its own. Only a computer of the group, never just any
+    text; with `caller` (the gate knows whose key it is), only that one."""
+    if not (isinstance(claimed, str) and NAME_RE.match(claimed)):
+        return None
+    if caller:
+        peer = st["peers"].get(caller)
+        return state.shown(peer) if peer else None
+    for peer in st["peers"].values():
+        if peer["name"] == claimed:
+            return state.shown(peer)
+    return None
+
+
+def serve(stdin=None, stdout=None, caller=None):
+    """The other end of send(): run by SSH for a paired computer.
+    caller: whose key it is, when the gate knows (share.gate)."""
     stdin = stdin or sys.stdin.buffer
     stdout = stdout or sys.stdout.buffer
     try:
@@ -90,17 +112,18 @@ def serve(stdin=None, stdout=None):
     except (ValueError, AttributeError):
         _reply(stdout, {"error": "bad"})
         return 1
-    sender = request.get("from")
-    known = {peer["name"] for peer in state.load()["peers"].values()}
-    if not (isinstance(sender, str) and NAME_RE.match(sender) and sender in known):
-        sender = None  # only a name of the group, never just any text
+    st = state.load()
+    if not share.allows(st, caller, "message"):
+        _reply(stdout, {"error": "refused"})
+        return share.REFUSED
+    sender = sender_name(st, request.get("from"), caller)
     env = desktop.find()
     if env is None:
         _reply(stdout, {"error": "no-desktop"})
         return 1
     command = [*paths.program(), "notice", "--seconds", str(seconds)]
     if sender:
-        command += ["--from", sender]
+        command.append("--from=" + sender)  # with "=": a name may start with "-"
     if not _show(command, env, text):
         _reply(stdout, {"error": "start"})
         return 1

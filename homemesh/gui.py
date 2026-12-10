@@ -295,6 +295,79 @@ class RenameDialog(Dialog):
             self.callback(name)
 
 
+class PeerNameDialog(Dialog):
+    """A name of our own for a paired computer: in this window and in the file manager."""
+
+    def __init__(self, parent, peer, callback):
+        super().__init__(parent, _("Rename {name}").format(name=state.shown(peer)))
+        self.callback = callback
+        self.entry = Gtk.Entry(text=state.shown(peer), max_length=state.LABEL_MAX, placeholder_text=peer["name"])
+        self.entry.connect("activate", lambda *_a: self._apply())
+        self.content(label(_("What to call {name} here").format(name=peer["name"]), "big", wrap=True),
+                     label(_("Any name, such as “Anna's laptop”. It is shown in this window and in the file "
+                             "manager's sidebar, only on this computer. Empty: back to its own name, {name}.")
+                           .format(name=peer["name"]), wrap=True),
+                     self.entry)
+        self.add_button(_("Cancel"), self.close)
+        self.add_button(_("Save"), self._apply, "suggested-action")
+        self.set_focus(self.entry)
+
+    def _apply(self):
+        text = self.entry.get_text()
+        self.close()
+        self.callback(text)
+
+
+class AccessDialog(Dialog):
+    """What one paired computer may do here, each thing on or off by itself."""
+
+    def __init__(self, parent, peer, shared, callback):
+        super().__init__(parent, _("What {name} may do here").format(name=state.shown(peer)), 500)
+        self.callback = callback
+        self.own = state.may(peer)
+        self.everyone = everyone = share.grants(shared, None)
+        texts = {"files": _("Browse and change files"), "shell": _("Run commands (terminal)"),
+                 "screen": _("Look at this screen"), "message": _("Show messages on this screen")}
+        notes = {"files": share.files_text(shared),
+                 "shell": _("It can then do anything here, as you, and get round the other settings "
+                            "on this list."),
+                 "screen": _("A notification here says who is looking."),
+                 "message": _("Messages in large letters across the whole screen.")}
+        off = _("Off for every computer: change it under “What other computers see”.")
+        self.checks = {}
+        self.content(label(_("What {name} may do here").format(name=state.shown(peer)), "big", wrap=True),
+                     label(_("Just for this computer, within what “What other computers see” allows all of "
+                             "them. It learns of it the next time the two sync, and hides what it may not do."),
+                           "dim", "small", wrap=True))
+        for kind in state.KINDS:
+            check = Gtk.CheckButton(label=texts[kind], active=self.own[kind] and everyone[kind],
+                                    sensitive=everyone[kind])
+            note = label(notes[kind] if everyone[kind] else off, "dim", "small", wrap=True)
+            note.set_margin_start(28)
+            self.checks[kind] = check
+            self.content(vbox(2, check, note))
+        self.checks["files"].connect("toggled", lambda *_a: self._update())
+        self.add_button(_("Cancel"), self.close)
+        self.add_button(_("Save"), self._save, "suggested-action")
+        self._update()
+
+    def _update(self):
+        """Commands go with files: whoever runs commands reaches every file anyway."""
+        files = self.checks["files"].get_active()
+        shell = self.checks["shell"]
+        shell.set_sensitive(files and self.everyone["shell"])
+        if not files:
+            shell.set_active(False)
+
+    def _save(self):
+        allowed = {kind: check.get_active() if self.everyone[kind] else self.own[kind]
+                   for kind, check in self.checks.items()}
+        if not allowed["files"]:
+            allowed["shell"] = False
+        self.close()
+        self.callback(allowed)
+
+
 class AwayDialog(Dialog):
     """Access from away: what it takes, and Tailscale set up at a click.
     again: Tailscale is set up and off, so it just turns back on."""
@@ -646,7 +719,7 @@ class BreaksDialog(Dialog):
                     "and answered through {vpn}, but not directly. HomeMesh now connects them through {vpn} "
                     "first. At home that is about as fast, and open folders survive the breaks. After three days "
                     "without a break it goes back to the local network.")
-                  .format(n=count, names=", ".join(sorted(peer["name"] for peer in peers)),
+                  .format(n=count, names=", ".join(sorted(state.shown(peer) for peer in peers)),
                           vpn=peers[0]["vpn"][0]["kind"]), wrap=True))
         if roamed >= MANY_ROAMS:
             self.content(label(_("The Wi-Fi of this computer changed access points {n} times in an hour. It is where "
@@ -904,7 +977,7 @@ class MessageDialog(Dialog):
     """A message across the whole screen of a paired computer."""
 
     def __init__(self, parent, pid, peer, alias):
-        super().__init__(parent, _("Message to {name}").format(name=peer["name"]), 460)
+        super().__init__(parent, _("Message to {name}").format(name=state.shown(peer)), 460)
         self.window, self.pid, self.peer, self.alias = parent, pid, peer, alias
         remembered = parent.st.get("message") if isinstance(parent.st.get("message"), dict) else {}
         self.text = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, top_margin=8,
@@ -941,7 +1014,7 @@ class MessageDialog(Dialog):
         self.sender = Gtk.CheckButton(label=_("Show who sends it: “from {name}”").format(name=hostname()),
                                       active=remembered.get("sender", True))
         self.status = label("", "dim", "small", wrap=True)
-        self.content(label(_("A message across the whole screen of {name}").format(name=peer["name"]), "big",
+        self.content(label(_("A message across the whole screen of {name}").format(name=state.shown(peer)), "big",
                            wrap=True),
                      scrolled, hbox(10, label(_("Disappears after")), self.duration, self.custom), self.sender,
                      self.status)
@@ -1005,7 +1078,7 @@ class MessageDialog(Dialog):
             self.status.set_text(info)
             self._update()
             return
-        name = self.peer["name"]
+        name = state.shown(self.peer)
         self.window.toast(_("Shown on {name}. Its screen is locked, so the message waits there to be "
                             "seen.").format(name=name) if info else _("Shown on {name}.").format(name=name))
         self.close()
@@ -1015,7 +1088,7 @@ class ScreenWindow(Gtk.Window):
     """A view of another computer's screen, picture by picture (screen.py)."""
 
     def __init__(self, parent, pid, peer, alias):
-        super().__init__(title=_("Screen of {name}").format(name=peer["name"]), default_width=960,
+        super().__init__(title=_("Screen of {name}").format(name=state.shown(peer)), default_width=960,
                          default_height=600)
         self.parent, self.peer = parent, peer
         self.jpeg = None
@@ -1032,7 +1105,7 @@ class ScreenWindow(Gtk.Window):
         self.status.set_margin_top(4)
         self.status.set_margin_bottom(4)
         spinner = Gtk.Spinner(spinning=True)
-        waiting = vbox(12, spinner, label(_("Connecting to {name}…").format(name=peer["name"]), "dim",
+        waiting = vbox(12, spinner, label(_("Connecting to {name}…").format(name=state.shown(peer)), "dim",
                                           xalign=0.5), margin=24)
         waiting.set_valign(Gtk.Align.CENTER)
         self.problem = label("", wrap=True, xalign=0.5, chars=60)
@@ -1169,9 +1242,11 @@ class PeerRow(Gtk.ListBoxRow):
         super().__init__(activatable=False)
         self.window, self.pid, self.peer, self.alias, self.via = window, pid, peer, alias, via
         self.dot = label("●", xalign=0.5)
-        self.title = label(peer["name"], "heading", ellipsize=True)
+        self.title = label(state.shown(peer), "heading", ellipsize=True)
         self.title.set_hexpand(True)
-        self.title.set_width_chars(min(len(peer["name"]), 24))  # the name before the checkbox's text
+        self.title.set_width_chars(min(len(state.shown(peer)), 24))  # the name before the checkbox's text
+        if peer.get("label"):
+            self.title.set_tooltip_text(_("Its own name: {name}").format(name=peer["name"]))
         # A setting, so in sight rather than in the menu of things to do.
         # Its text gives way before the name does (GTK fills the smaller want first).
         self.automount = Gtk.CheckButton(child=label(_("Connect at login"), ellipsize=True),
@@ -1187,7 +1262,7 @@ class PeerRow(Gtk.ListBoxRow):
         self.shell_button = shell_button = Gtk.Button(icon_name="utilities-terminal-symbolic",
                                                       valign=Gtk.Align.CENTER)
         shell_button.connect("clicked", lambda *_a: window.open_terminal(pid))
-        shell_button.set_tooltip_text(_("Terminal") + ": " + _("A command line on {name}").format(name=peer["name"]))
+        shell_button.set_tooltip_text(_("Terminal") + ": " + _("A command line on {name}").format(name=state.shown(peer)))
         shell_button.set_visible(terminal.offered(peer))
 
         menu = Gtk.MenuButton(icon_name="view-more-symbolic", valign=Gtk.Align.CENTER,
@@ -1203,8 +1278,11 @@ class PeerRow(Gtk.ListBoxRow):
             return widget
         self.message_item = item(_("Send a message…"), lambda: window.ask_message(pid))
         self.screen_item = item(_("Show the screen…"), lambda: window.show_screen(pid))
+        rename = item(_("Rename…"), lambda: window.ask_peer_name(pid))
+        access = item(_("Permissions…"), lambda: window.ask_access(pid))
         remove = item(_("Remove from the group…"), lambda: window.ask_remove(pid))
-        popover.set_child(vbox(2, self.message_item, self.screen_item, Gtk.Separator(), remove, margin=4))
+        popover.set_child(vbox(2, self.message_item, self.screen_item, Gtk.Separator(), rename, access,
+                               Gtk.Separator(), remove, margin=4))
         menu.set_popover(popover)
         self.set_child(hbox(12, self.dot, texts, shell_button, open_button, menu))
         self.set_login(window.st.get("login", True))
@@ -1223,11 +1301,16 @@ class PeerRow(Gtk.ListBoxRow):
         # It refuses our key, so opening it would end in a bare SSH error.
         waiting = reachable and self.peer.get("knows_us") is False
         self.dot.add_css_class("dot-on" if reachable else "dot-off")
-        name = self.peer["name"]
+        name = state.shown(self.peer)
         unknown = _("{name} does not know this computer yet.").format(name=name)
         self.shell_button.set_sensitive(reachable and not waiting)
-        self.open_button.set_sensitive(reachable and not waiting)
-        self.open_button.set_tooltip_text(unknown if waiting else None)
+        # What it does not let this computer do there (it says so when we sync).
+        no_files = not state.lets_us(self.peer, "files")
+        self.open_button.set_sensitive(reachable and not waiting and not no_files)
+        self.open_button.set_tooltip_text(unknown if waiting else _("{name} does not share its files with "
+                                                                    "this computer.").format(name=name)
+                                          if no_files else None)
+        self.automount.set_visible(not no_files)
         if not remote.supported(self.peer):
             why = remote.older_text(self.peer)
         elif not reachable:
@@ -1236,10 +1319,15 @@ class PeerRow(Gtk.ListBoxRow):
             why = unknown
         else:
             why = None
-        self.message_item.set_sensitive(why is None)
-        self.message_item.set_tooltip_text(why)
+        message_why = why
+        if why is None and not state.lets_us(self.peer, "message"):
+            message_why = message.refused_text(self.peer)
+        self.message_item.set_sensitive(message_why is None)
+        self.message_item.set_tooltip_text(message_why)
         if why is None and not self.peer.get("screen"):
             why = _("{name} does not show its screen to other computers.").format(name=name)
+        elif why is None and not state.lets_us(self.peer, "screen"):
+            why = screen.refused_text(self.peer)
         self.screen_item.set_sensitive(why is None)
         self.screen_item.set_tooltip_text(why)
         if how == "checking":
@@ -1488,7 +1576,7 @@ class MainWindow(Gtk.ApplicationWindow):
         clear(self.peer_list)
         self.peer_rows = {}
         names = render.aliases(self.st)
-        for pid, peer in sorted(self.st["peers"].items(), key=lambda kv: kv[1]["name"]):
+        for pid, peer in sorted(self.st["peers"].items(), key=lambda kv: state.shown(kv[1]).casefold()):
             row = PeerRow(self, pid, peer, names[pid], self._via_text(peer))
             row.set_online(self.online.get(pid, "checking"))
             self.peer_list.append(row)
@@ -1500,7 +1588,7 @@ class MainWindow(Gtk.ApplicationWindow):
         if via == "direct":
             return _("paired directly")
         introducer = self.st["peers"].get(via)
-        return _("introduced by {name}").format(name=introducer["name"]) if introducer \
+        return _("introduced by {name}").format(name=state.shown(introducer)) if introducer \
             else _("introduced by another computer")
 
     def refresh_nearby(self):
@@ -1527,10 +1615,14 @@ class MainWindow(Gtk.ApplicationWindow):
             text = _("Sharing is on. Other computers see it as {name}.local.").format(name=name)
         self.this_text.set_text(text)
         shared = share.current(self.st)
+        limits = share.limits_text(self.st)
         self.share_text.set_text(share.summary(shared) + "\n" + (
             _("Paired computers can look at this screen; a notification here says who.") if shared["screen"]
-            else _("Paired computers cannot look at this screen.")))
-        self.shell_warning.set_visible(share.allows_commands(shared))
+            else _("Paired computers cannot look at this screen."))
+            + ("\n" + _("Limited: {list}").format(list=limits) if limits else ""))
+        peers = self.st["peers"].values()
+        self.shell_warning.set_visible(share.allows_commands(shared) and (
+            not peers or any(share.grants(shared, peer)["shell"] for peer in peers)))
         tunnels = self.tunnels
         if self.away_busy:
             self.away_text.set_text(_("Turning Tailscale off…"))
@@ -1624,10 +1716,10 @@ class MainWindow(Gtk.ApplicationWindow):
                  None if self.granting else _("Allow…"), self.grant_screen)
         elif self.unknown_to():
             peer = self.unknown_to()[0]
-            hint("step", "computer-symbolic", _("{name} does not know this computer yet").format(name=peer["name"]),
+            hint("step", "computer-symbolic", _("{name} does not know this computer yet").format(name=state.shown(peer)),
                  letters.learn_text(self.st, peer) + " " + _("Or pair the two directly: open HomeMesh on {name} "
                                                             "and click “Connect” next to {this} there.").format(
-                     name=peer["name"], this=name),
+                     name=state.shown(peer), this=name),
                  None if self.syncing else _("Check again"), lambda: self.sync_now())
         elif any(e["ready"] for e in waiting):
             hint("step", "list-add-symbolic", _("Another computer is nearby"),
@@ -1636,7 +1728,7 @@ class MainWindow(Gtk.ApplicationWindow):
             broken = self.breaking()
             hint("step", "network-wireless-symbolic", _("The local network keeps breaking"),
                  _("So connections to {names} go through {vpn} first, which survives it.")
-                 .format(names=", ".join(peer["name"] for peer in broken), vpn=broken[0]["vpn"][0]["kind"]),
+                 .format(names=", ".join(state.shown(peer) for peer in broken), vpn=broken[0]["vpn"][0]["kind"]),
                  _("What helps…"), self.show_breaks)
         else:
             hint("done", OK_ICON, _("All set"),
@@ -1649,11 +1741,11 @@ class MainWindow(Gtk.ApplicationWindow):
         """Computers that are on but refuse our key: they have not learned about this one yet."""
         return sorted((peer for pid, peer in self.st["peers"].items()
                        if peer.get("knows_us") is False and self.online.get(pid) in ("lan", "vpn")),
-                      key=lambda peer: peer["name"])
+                      key=lambda peer: state.shown(peer).casefold())
 
     def breaking(self):
         """The computers to which the local network keeps breaking."""
-        return sorted(filter(breaks.breaking, self.st["peers"].values()), key=lambda peer: peer["name"])
+        return sorted(filter(breaks.breaking, self.st["peers"].values()), key=lambda peer: state.shown(peer).casefold())
 
     def show_breaks(self):
         if self.breaking():
@@ -2026,14 +2118,14 @@ class MainWindow(Gtk.ApplicationWindow):
         except GLib.Error as error:
             self.toast(_("Could not open a terminal: {error}").format(error=error.message))
             return
-        self.toast(_("Opening a terminal on {name}…").format(name=peer["name"]))
+        self.toast(_("Opening a terminal on {name}…").format(name=state.shown(peer)))
 
     def open_peer(self, pid):
         peer = self.st["peers"].get(pid)
         if not peer:
             return
         uri = render.peer_uri(peer, render.aliases(self.st)[pid])
-        self.toast(_("Opening {name}…").format(name=peer["name"]))
+        self.toast(_("Opening {name}…").format(name=state.shown(peer)))
         if not self.gvfs:
             self._show_folder(uri)  # Dolphin and other KIO file managers mount by themselves
             return
@@ -2047,7 +2139,7 @@ class MainWindow(Gtk.ApplicationWindow):
             gfile.mount_enclosing_volume_finish(result)
         except GLib.Error as error:
             if not error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.ALREADY_MOUNTED):
-                self.toast(_("Could not open {name}: {error}").format(name=peer["name"],
+                self.toast(_("Could not open {name}: {error}").format(name=state.shown(peer),
                                                                                error=error.message))
                 return
         self._show_folder(uri)
@@ -2099,10 +2191,56 @@ class MainWindow(Gtk.ApplicationWindow):
         with state.transaction() as st:
             if pid in st["peers"]:
                 st["peers"][pid]["automount"] = on
-        name = self.st["peers"].get(pid, {}).get("name", "?")
+        peer = self.st["peers"].get(pid)
+        name = state.shown(peer) if peer else "?"
         text = _("{name} will be connected at login.") if on \
             else _("{name} will not be connected at login.")
         self.toast(text.format(name=name))
+
+    def ask_peer_name(self, pid):
+        peer = self.st["peers"].get(pid)
+        if peer:
+            PeerNameDialog(self, peer, lambda text: self.save_peer_name(pid, text)).present()
+
+    def save_peer_name(self, pid, text):
+        try:
+            with state.transaction() as st:
+                if pid not in st["peers"]:
+                    return
+                state.set_label(st, pid, text)
+                render.apply(st, relabel={pid})
+                peer = st["peers"][pid]
+        except ValueError:
+            self.toast(_("A name has at most {most} characters, on one line.").format(most=state.LABEL_MAX))
+            return
+        self.refresh_state()
+        self.toast(_("{name} is called “{label}” here now.").format(name=peer["name"], label=state.shown(peer))
+                   if peer.get("label") else _("{name} goes by its own name again.").format(name=peer["name"]))
+
+    def ask_access(self, pid):
+        peer = self.st["peers"].get(pid)
+        if peer:
+            AccessDialog(self, peer, share.current(self.st), lambda allowed: self.save_access(pid, allowed)).present()
+
+    def save_access(self, pid, allowed):
+        with state.transaction() as st:
+            peer = st["peers"].get(pid)
+            if peer is None:
+                return
+            before = share.grants(share.current(st), peer)
+            changed = state.set_may(st, pid, allowed)
+            after = share.grants(share.current(st), peer)
+            render.apply(st)
+        self.refresh_state()
+        if not changed:
+            return
+        # Folders it has open now would stay open with the old rights until it hangs up.
+        narrowed = (before["files"] and not after["files"]) or (before["shell"] and not after["shell"])
+        if narrowed and share.end_connections(pid):
+            self.toast(_("Saved. Other computers have to open this computer again."))
+        else:
+            self.toast(_("Saved."))
+        self.sync_now(quiet=True)  # it hides what it may no longer do, or shows it again
 
     def ask_remove(self, pid):
         peer = self.st["peers"].get(pid)
@@ -2114,11 +2252,11 @@ class MainWindow(Gtk.ApplicationWindow):
                 state.remove_peer(st, pid)
                 render.apply(st)
             self.refresh_state()
-            self.toast(_("Removed {name} from the group.").format(name=peer["name"]))
+            self.toast(_("Removed {name} from the group.").format(name=state.shown(peer)))
             self.sync_now(quiet=True)
-        confirm(self, _("Remove {name} from the group?").format(name=peer["name"]),
+        confirm(self, _("Remove {name} from the group?").format(name=state.shown(peer)),
                 _("{name} loses access to this computer, and the other computers in the group "
-                  "learn about it the next time they sync.").format(name=peer["name"]),
+                  "learn about it the next time they sync.").format(name=state.shown(peer)),
                 _("Remove"), remove)
 
     # --------------------------------------------------------------- demo

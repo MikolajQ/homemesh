@@ -6,7 +6,8 @@ in the other's. This is how an introduced computer reaches members that were
 switched off at the time of pairing: whoever talks to them next tells them.
 Each side also signs the other's card, a letter of introduction for members
 that nobody tells (letters.py). A member that refuses our key gets our
-letters, and is asked again if one of them worked.
+letters, and is asked again if one of them worked. And each tells the other
+what it lets it do ("grants"): the other hides what it may not.
 """
 
 import json
@@ -15,7 +16,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from . import letters, paths, render, state
+from . import letters, paths, render, share, state
 from .util import canonical
 
 MARK = "HOMEMESH-SYNC "
@@ -70,7 +71,8 @@ def _take_in(pid, answer):
     removed = answer.get("removed") if isinstance(answer.get("removed"), dict) else {}
     with state.transaction() as st:
         changed = state.merge(st, cards, removed, via=pid)
-        if changed:
+        told = state.take_grants(st, pid, answer.get("grants"))
+        if changed or told:
             render.apply(st)
         if pid in st["peers"]:
             letters.keep(st, pid, answer.get("letter"))
@@ -82,7 +84,9 @@ def _talk(st, pid, alias, payload):
     letters first and then once more. Returns (answer, error)."""
     peer = st["peers"][pid]
     letter = letters.write(st["id"], state.card_of(peer))
-    payload = dict(payload, letter=letter) if letter else payload
+    payload = dict(payload, grants=share.grants(share.current(st), peer))
+    if letter:
+        payload["letter"] = letter
     answer, error = exchange(alias, payload)
     if refused(error) and letters.introduce(st, pid, letters.addresses(peer)):
         answer, error = exchange(alias, payload)
@@ -118,8 +122,9 @@ def sync_all(only=None, rounds=2):
     return report
 
 
-def serve(stdin=None, stdout=None):
-    """The far end of `exchange`, run by SSH on the peer."""
+def serve(stdin=None, stdout=None, caller=None):
+    """The far end of `exchange`, run by SSH on the peer. caller: whose key
+    it is, when the gate knows (share.gate); otherwise the card it sends."""
     # Not as default values: those are taken at import, when there may be no
     # standard input at all.
     stdin = stdin or sys.stdin.buffer
@@ -131,13 +136,19 @@ def serve(stdin=None, stdout=None):
         if isinstance(sender, dict):
             cards = [sender] + [c for c in data.get("peers", []) if isinstance(c, dict)]
             removed = data.get("removed") if isinstance(data.get("removed"), dict) else {}
-            if state.merge(st, cards, removed, via=str(sender.get("id"))):
-                render.apply(st)
+            changed = state.merge(st, cards, removed, via=str(sender.get("id")))
             known = st["peers"].get(sender.get("id")) if isinstance(sender.get("id"), str) else None
+            if known and caller in (None, known["id"]):
+                changed |= state.take_grants(st, known["id"], data.get("grants"))
+            if changed:
+                render.apply(st)
         if known:
             letters.keep(st, known["id"], data.get("letter"))
             state.note_known(st, {known["id"]: True})  # it came to us, so it has our card
         answer = state.view(st)
+        asking = st["peers"].get(caller) if caller else known
+        if asking:
+            answer["grants"] = share.grants(share.current(st), asking)
     letter = letters.write(answer["from"]["id"], state.card_of(known)) if known else None
     if letter:
         answer["letter"] = letter

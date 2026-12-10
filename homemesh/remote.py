@@ -9,7 +9,7 @@ script prints before the answer is skipped: answers start with a mark.
 
 import os
 
-from . import share, sync
+from . import share, state, sync
 from .i18n import _
 
 SERVES = ("message-serve", "screen-serve")
@@ -28,7 +28,7 @@ def supported(peer):
 
 def older_text(peer):
     return _("{name} has an older HomeMesh ({version}). Update it there first.").format(
-        name=peer["name"], version=peer.get("version") or "?")
+        name=state.shown(peer), version=peer.get("version") or "?")
 
 
 def explain(peer, code, stderr):
@@ -36,8 +36,8 @@ def explain(peer, code, stderr):
     lines = [line.strip() for line in stderr.splitlines() if line.strip()]
     last = lines[-1] if lines else ""
     if code == 255:
-        return _("{name} is not reachable: {error}").format(name=peer["name"], error=last or "ssh")
+        return _("{name} is not reachable: {error}").format(name=state.shown(peer), error=last or "ssh")
     if code == 127 or (code == 2 and "invalid choice" in last) or \
             (code == share.REFUSED and "HomeMesh:" in last):
         return older_text(peer)  # its HomeMesh does not know the command, or its gate refuses it
-    return last or _("{name} answered with error {code}.").format(name=peer["name"], code=code)
+    return last or _("{name} answered with error {code}.").format(name=state.shown(peer), code=code)

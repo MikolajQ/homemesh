@@ -28,7 +28,6 @@ import time
 
 from . import desktop, remote, share, state
 from .i18n import _
-from .util import NAME_RE
 
 MARK = b"HOMEMESH-SCREEN "
 MAX_LINE = 64 * 1024
@@ -337,8 +336,9 @@ def _level(request, width):
     return round(float(scale), 3), quality
 
 
-def serve(stdin=None, stdout=None):
-    """The watched side: run by SSH for a paired computer, until it hangs up."""
+def serve(stdin=None, stdout=None, caller=None):
+    """The watched side: run by SSH for a paired computer, until it hangs up.
+    caller: whose key it is, when the gate knows (share.gate)."""
     stdin = stdin or sys.stdin.buffer
     stdout = stdout or sys.stdout.buffer
     st = state.load()
@@ -346,14 +346,16 @@ def serve(stdin=None, stdout=None):
     if not share.current(st)["screen"]:
         _send(stdout, {"error": "off"})
         return share.REFUSED
+    if not share.allows(st, caller, "screen"):
+        _send(stdout, {"error": "refused"})
+        return share.REFUSED
     env = desktop.find()
     if env is None:
         _send(stdout, {"error": "no-desktop"})
         return 1
-    viewer = hello.get("from")
-    known = {peer["name"] for peer in st["peers"].values()}
-    if not (isinstance(viewer, str) and NAME_RE.match(viewer) and viewer in known):
-        viewer = None
+    # The name this computer gives the viewer; whose key it is, where the gate knows.
+    from .message import sender_name
+    viewer = sender_name(st, hello.get("from"), caller)
     try:
         grabber = open_grabber(env)
     except Unavailable as error:
@@ -514,7 +516,7 @@ class Viewer:
             if not header.get("same"):
                 size = header.get("size")
                 if not isinstance(size, int) or not 0 < size <= MAX_PICTURE:
-                    raise ViewError(_("The picture from {name} is damaged.").format(name=self.peer["name"]))
+                    raise ViewError(_("The picture from {name} is damaged.").format(name=state.shown(self.peer)))
                 jpeg = self._read(size)
                 screen = header.get("screen") or [header.get("width"), header.get("height")]
                 wire = max(0.0, time.monotonic() - started - took)
@@ -542,11 +544,11 @@ class Viewer:
                 try:
                     header = json.loads(line[len(MARK):])
                 except ValueError:
-                    raise ViewError(_("The answer from {name} is damaged.").format(name=self.peer["name"]))
+                    raise ViewError(_("The answer from {name} is damaged.").format(name=state.shown(self.peer)))
                 if isinstance(header, dict):
                     return header
             if not first:
-                raise ViewError(_("The answer from {name} is damaged.").format(name=self.peer["name"]))
+                raise ViewError(_("The answer from {name} is damaged.").format(name=state.shown(self.peer)))
             # before the first answer: whatever a login script printed
 
     def _read(self, size):
@@ -568,11 +570,13 @@ class Viewer:
         return remote.explain(self.peer, code, stderr)
 
     def _refusal(self, answer):
-        name = self.peer["name"]
+        name = state.shown(self.peer)
         reason = answer.get("error")
         if reason == "off":
             return _("{name} does not let other computers see its screen. This can be changed there, "
                      "in HomeMesh under “What other computers see”.").format(name=name)
+        if reason == "refused":
+            return refused_text(self.peer)
         if reason == "no-desktop":
             return _("Nobody is logged in to a desktop on {name}.").format(name=name)
         if reason == "missing":
@@ -582,6 +586,10 @@ class Viewer:
             return _("{name} has to allow it once: open HomeMesh there and click “Allow…”.").format(name=name)
         detail = answer.get("detail") or ""
         return _("{name} could not take a screenshot: {error}").format(name=name, error=detail or reason)
+
+
+def refused_text(peer):
+    return _("{name} does not show its screen to this computer.").format(name=state.shown(peer))
 
 
 def snapshot(alias, peer, sender, timeout=60):
@@ -603,5 +611,5 @@ def snapshot(alias, peer, sender, timeout=60):
         thread.join(0.2)
     if thread.is_alive():
         viewer.stop()
-        return None, _("{name} did not answer.").format(name=peer["name"])
+        return None, _("{name} did not answer.").format(name=state.shown(peer))
     return result.get("jpeg"), None if result.get("jpeg") else result.get("error")

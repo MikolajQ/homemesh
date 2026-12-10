@@ -48,7 +48,7 @@ def via_text(st, peer):
         return _("paired directly")
     introducer = st["peers"].get(via)
     if introducer:
-        return _("introduced by {name}").format(name=introducer["name"])
+        return _("introduced by {name}").format(name=state.shown(introducer))
     return _("introduced by another computer")
 
 
@@ -88,16 +88,20 @@ def cmd_status(args):
         with state.transaction() as fresh:
             state.note_known(fresh, known)
     names = render.aliases(st)
-    for pid, peer in sorted(peers.items(), key=lambda kv: kv[1]["name"]):
+    in_order = sorted(peers.items(), key=lambda kv: state.shown(kv[1]).casefold())
+    for pid, peer in in_order:
         status = {"lan": _("on the local network"), "vpn": _("through VPN")}.get(online[pid].how, _("not reachable"))
         if online[pid].how and breaks.breaking(peer):
             status = _("through VPN, as the local network keeps breaking")
         if online[pid].how and not online[pid].answers and peer.get("knows_us") is False:
             status = _("does not know this computer yet")
-        print(f"  {peer['name']:<16} {peer['user']}@{names[pid]:<24} {status:<12} {via_text(st, peer)}")
-    for pid, peer in sorted(peers.items(), key=lambda kv: kv[1]["name"]):
+        print(f"  {state.shown(peer):<16} {peer['user']}@{names[pid]:<24} {status:<12} {via_text(st, peer)}")
+    limits = share.limits_text(st)
+    if limits:
+        print("  " + _("Limited: {list}").format(list=limits))
+    for pid, peer in in_order:
         if peer.get("knows_us") is False and not online[pid].answers:
-            print("  ! " + _("{name} does not know this computer yet.").format(name=peer["name"]) + " "
+            print("  ! " + _("{name} does not know this computer yet.").format(name=state.shown(peer)) + " "
                   + letters.learn_text(st, peer))
             print("    " + _("Or pair the two directly: “homemesh pair --wait” on {name}, then “homemesh pair "
                              "{name}” here.").format(name=peer["name"]))
@@ -455,7 +459,7 @@ def cmd_remove(args):
         state.remove_peer(st, pid)
         render.apply(st)
     print(_("Removed {name}. The other computers will learn about it the next time they sync.")
-          .format(name=peer["name"]))
+          .format(name=state.shown(peer)))
     sync.sync_all()
     return 0
 
@@ -513,7 +517,7 @@ def cmd_login(args):
     st = state.load()
     names = render.aliases(st)
     uris = [render.peer_uri(peer, names[pid]) for pid, peer in st["peers"].items()
-            if peer.get("automount")]
+            if peer.get("automount") and state.lets_us(peer, "files")]
     if uris and system.gvfs_sftp():
         mount_all(uris)
     return 0
@@ -571,8 +575,8 @@ def cmd_message(args):
     if not ok:
         print(f"✗ {info}")
         return 1
-    print(_("Shown on {name}; the screen is locked, so it waits there to be seen.").format(name=peer["name"])
-          if info else _("Shown on {name}.").format(name=peer["name"]))
+    print(_("Shown on {name}; the screen is locked, so it waits there to be seen.").format(name=state.shown(peer))
+          if info else _("Shown on {name}.").format(name=state.shown(peer)))
     return 0
 
 
@@ -588,7 +592,7 @@ def cmd_screen(args):
         return 1
     with open(target, "wb") as f:
         f.write(jpeg)
-    print(_("Saved the screen of {name} in {path}.").format(name=peer["name"], path=target))
+    print(_("Saved the screen of {name} in {path}.").format(name=state.shown(peer), path=target))
     return 0
 
 
@@ -653,6 +657,91 @@ def cmd_share(args):
                 return 1
         folders.append({"path": path, "readonly": args.readonly})
     save_share(dict(now, mode="folders", folders=folders))
+    return 0
+
+
+def cmd_nickname(args):
+    """A name of our own for a paired computer, here only."""
+    with state.transaction() as st:
+        pid, peer = state.find_peer(st, args.name)
+        if not peer:
+            print(_("No paired computer called {name}.").format(name=args.name))
+            return 1
+        if not args.nickname and not args.reset:
+            print(_("{name} is called “{label}” here.").format(name=peer["name"], label=state.shown(peer))
+                  if peer.get("label") else _("{name} has no other name here.").format(name=peer["name"]))
+            return 0
+        try:
+            state.set_label(st, pid, "" if args.reset else " ".join(args.nickname))
+        except ValueError:
+            print(_("A name has at most {most} characters, on one line.").format(most=state.LABEL_MAX))
+            return 1
+        render.apply(st, relabel={pid})
+        shown = state.shown(peer)
+    print(_("{name} is called “{label}” here: in HomeMesh and in the file manager.").format(
+        name=peer["name"], label=shown) if shown != peer["name"]
+        else _("{name} goes by its own name again.").format(name=peer["name"]))
+    return 0
+
+
+ACCESS_WORDS = {"files": "files", "terminal": "shell", "screen": "screen", "messages": "message"}
+
+
+def access_lines(st, peer):
+    shared = share.current(st)
+    allowed = share.grants(shared, peer)
+    own = state.may(peer)
+    everyone = share.grants(shared, None)
+    texts = {"files": _("browse and change files"), "shell": _("run commands (terminal)"),
+             "screen": _("look at this screen"), "message": _("show messages on this screen")}
+    for word, kind in ACCESS_WORDS.items():
+        if allowed[kind]:
+            mark, note = "✓", ""
+        elif not everyone[kind]:
+            mark, note = "✗", _(" (off for every computer: homemesh share)")
+        elif kind == "shell" and not own["files"]:
+            mark, note = "✗", _(" (goes with files)")
+        else:
+            mark, note = "✗", ""
+        print(f"  {mark} {word:<9} {texts[kind]}{note}")
+
+
+def cmd_access(args):
+    """What a paired computer may do here, each thing on or off by itself."""
+    with state.transaction() as st:
+        pid, peer = state.find_peer(st, args.name)
+        if not peer:
+            print(_("No paired computer called {name}.").format(name=args.name))
+            return 1
+        if args.what is None:
+            print(_("What {name} may do here:").format(name=state.shown(peer)))
+            access_lines(st, peer)
+            return 0
+        if args.state is None:
+            print(_("Say on or off: homemesh access {name} {what} on|off").format(name=args.name, what=args.what))
+            return 1
+        kind = ACCESS_WORDS[args.what]
+        on = args.state == "on"
+        wanted = {kind: on}
+        if on and kind == "shell":
+            wanted["files"] = True  # commands reach every file anyway
+        before = share.grants(share.current(st), peer)
+        changed = state.set_may(st, pid, wanted)
+        after = share.grants(share.current(st), peer)
+        render.apply(st)
+        print(_("What {name} may do here:").format(name=state.shown(peer)))
+        access_lines(st, peer)
+        name = state.shown(peer)
+    if not changed:
+        return 0
+    if (before["files"] and not after["files"]) or (before["shell"] and not after["shell"]):
+        stopped = share.end_connections(pid)
+        if stopped:
+            print(_("Ended {n} running connections; other computers have to open the folder again.")
+                  .format(n=stopped))
+    report = sync.sync_all(only={pid}, rounds=1)
+    if report.get(pid):
+        print(_("{name} learns of it when it next syncs with this computer.").format(name=name))
     return 0
 
 
@@ -735,6 +824,18 @@ def build_parser():
     look.add_argument("name", help=_("the computer"))
     look.add_argument("-o", "--output", help=_("the file (JPEG); the default is NAME-DATE.jpg here"))
     look.set_defaults(func=cmd_screen)
+    nickname = sub.add_parser("nickname", help=_("give a paired computer a name of your own, here only "
+                                                 "(also in the file manager)"))
+    nickname.add_argument("name", help=_("the computer"))
+    nickname.add_argument("nickname", nargs="*", help=_("the new name; any text"))
+    nickname.add_argument("--reset", action="store_true", help=_("back to the computer's own name"))
+    nickname.set_defaults(func=cmd_nickname)
+    access = sub.add_parser("access", help=_("what a paired computer may do here: files, terminal, "
+                                             "screen, messages, each on or off"))
+    access.add_argument("name", help=_("the computer"))
+    access.add_argument("what", nargs="?", choices=tuple(ACCESS_WORDS))
+    access.add_argument("state", nargs="?", choices=("on", "off"))
+    access.set_defaults(func=cmd_access)
     autostart = sub.add_parser("autostart", help=_("syncing the group, connecting computers and marking "
                                                    "the ones that are off, from login on"))
     autostart.add_argument("state", nargs="?", choices=("on", "off"))
@@ -743,9 +844,12 @@ def build_parser():
     reset.add_argument("--yes", action="store_true")
     reset.set_defaults(func=cmd_reset)
     for hidden, func in (("login", cmd_login), ("watch", lambda a: watch.run()), ("sync-serve", lambda a: sync.serve()),
-                         ("gate", lambda a: share.gate()), ("apply", cmd_apply),
+                         ("apply", cmd_apply),
                          ("message-serve", lambda a: message.serve()), ("screen-serve", lambda a: screen.serve())):
         sub.add_parser(hidden).set_defaults(func=func)
+    gate = sub.add_parser("gate")  # authorized_keys runs it, with the id of whose key it is
+    gate.add_argument("peer", nargs="?")
+    gate.set_defaults(func=lambda a: share.gate(a.peer))
     return parser
 
 

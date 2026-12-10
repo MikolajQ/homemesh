@@ -27,6 +27,8 @@ Linux computer already has.
 | **Choose what to share** | The whole home folder, or only chosen folders, each read-write or read-only. Chosen folders are served from a sandbox: the rest of your home, your keys and the system are simply not there. |
 | **A terminal on the other computer** | The terminal button next to *Open* logs in to that computer in your own terminal program, at home or through the VPN. On by default with the whole home folder, under a red warning with *Turn off* right in the window. |
 | **A message across the screen** | *Send a message…* in a computer's ⋮ menu shows your text in large letters across its whole screen, dark and plain, for as long as you choose or until someone clicks. *From laptop* underneath if you like. |
+| **Names of your own** | *Rename…* in a computer's ⋮ menu gives it any name, such as *Anna's laptop*: in the window and in the file manager's sidebar, on this computer only. |
+| **Each computer its own rights** | *Permissions…* in the same menu lets one computer do less than the others: no files, no terminal, not this screen, no messages from it, each on or off by itself. That computer hides what it may not do. |
 | **A look at the screen** | *Show the screen…* opens a live view of the other computer's screen: a picture a second or so, only when something changed, smaller and rarer on a slow network. A notification on that screen says who is looking, and each computer can turn it off. |
 | **Away from home** | One click sets up Tailscale: HomeMesh installs it, starts it and opens the login page; no commands. Already have NetBird, ZeroTier, Yggdrasil, Nebula or WireGuard? It finds them by itself. Each connection goes over the local network when possible and through the VPN otherwise, with the same bookmarks. |
 | **Copes with a shaky network** | Where the local network keeps losing the way between two computers (a Wi-Fi mesh that is slow to notice that a laptop moved, for example), connections go through the VPN first until it has been quiet for three days: about as fast at home, and open folders stay open. The window says so and [what helps](docs/local-network.md). |
@@ -224,6 +226,39 @@ Console, Konsole, xfce4-terminal, kitty, foot, Alacritty, xterm…). It hides
 for computers where the terminal is turned off; HomeMesh before 0.8 has no
 such setting and allows commands with the whole home folder shared.
 
+## One computer at a time
+
+**Rename…** in the ⋮ menu of a paired computer gives it a name of your own,
+any text up to 60 characters, such as *Anna's laptop – kitchen*. It shows in
+the window, in `homemesh status` and on the bookmark in the file manager's
+sidebar (GTK and Dolphin), on this computer only: the computer keeps its own
+name on the network, and its address (`sftp://laptop.local/…`) stays the
+same. A bookmark you renamed in the file manager keeps your name until the
+next rename here. An empty name brings back the computer's own.
+
+**Permissions…** lets one computer do less than *What other computers see*
+allows them all:
+- **Browse and change files**: off, it gets no SFTP at all;
+- **Run commands (terminal)**: goes with files, as whoever runs commands
+  reaches every file anyway;
+- **Look at this screen**;
+- **Show messages on this screen**: off, its messages are turned away.
+
+The key of a computer allowed less goes through `homemesh gate ID` in
+`authorized_keys`, so the gate knows whose request it is and answers each by
+itself; commands, where still allowed, run in your login shell as without it.
+Taking files or commands away ends the folders that computer has open, so it
+applies now (computers without limits may have to open theirs again too: their
+sessions cannot be told apart). The window lists the limits under *What other
+computers see*. With commands
+allowed, a computer can get round the other limits (it runs programs as
+you), so for it they are a matter of manners, not a wall.
+
+The two computers tell each other what they allow whenever they sync, so the
+other one hides *Open*, the terminal, *Show the screen…* or *Send a
+message…*, and drops the bookmark while it gets no files. That needs HomeMesh
+0.13 on both; an older one sees the refusal instead.
+
 ## Messages and the screen
 
 Both are in the ⋮ menu of a paired computer, next to *Remove from the group…*,
@@ -295,6 +330,8 @@ systemd: HomeMesh finds it among the processes of your session.
     homemesh away off --uninstall    # log out and remove Tailscale
     homemesh message NAME TEXT [--seconds N] [--anonymous]
     homemesh screen NAME [-o FILE]   # save a screenshot of that computer
+    homemesh nickname NAME [NEW NAME|--reset]   # a name of your own for that computer
+    homemesh access NAME [files|terminal|screen|messages on|off]   # what it may do here
     homemesh reset           # leave the group and remove HomeMesh's settings
 
 ## How it works
@@ -388,6 +425,9 @@ computers [keeps breaking](docs/local-network.md); the two tell each other.
   there, and with the terminal on (the default) they run them directly.
   Pair only your own computers, or share chosen folders.
 - No forwarding of ports, the SSH agent or X11 for paired keys.
+- What one computer may not do (*Permissions…*) is refused on this side, by
+  the gate its key goes through; what it hides on its side only spares you
+  the refusal. A computer that may run commands can get round the rest.
 - Paired computers may look at this screen unless you turn that off; while
   they do, a notification here says who. Messages show the name of a
   computer of the group only, never just any text as the sender.
