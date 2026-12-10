@@ -13,7 +13,7 @@ Linux computer already has.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/overview-dark.png">
-  <img alt="The HomeMesh window: this computer with its sharing switch, what other computers see, with a red warning that paired computers can run commands here and a Turn off button, access from away and login tasks; paired computers with their status, a Connect at login checkbox, terminal and Open buttons and a menu with Send a message and Show the screen; a computer nearby ready to pair" src="docs/screenshots/en/overview-light.png" width="544">
+  <img alt="The HomeMesh window: this computer with its sharing switch, what other computers see, with a red warning that paired computers can run commands here and a Turn off button, access from away and login tasks; paired computers with their status, a Connect at login checkbox, terminal and Open buttons and a menu with Send a message and Show the screen; a computer nearby ready to pair; under Elsewhere, buttons to use an invitation and to invite a computer" src="docs/screenshots/en/overview-light.png" width="544">
 </picture>
 
 ## At a glance
@@ -61,6 +61,13 @@ Linux computer already has.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/away-dark.png">
   <img alt="Access from away window offering to set up Tailscale" src="docs/screenshots/en/away-light.png">
+</picture>
+
+**A computer elsewhere**: an invitation link.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/invite-dark.png">
+  <img alt="Invitation window with a homemesh:invite link, a Copy button, how long it works, and buttons Cancel the invitation and Close" src="docs/screenshots/en/invite-light.png">
 </picture>
 
 </td>
@@ -397,13 +404,15 @@ computers [keeps breaking](docs/local-network.md); the two tell each other.
 
 ## Status
 
-Version 0.10: young. It has been tried between Arch-based computers with GNOME,
+Version 0.11: young. It has been tried between Arch-based computers with GNOME,
 KDE Plasma and LXQt. Marking the computers that are off has been tried with
 pcmanfm-qt; Dolphin's side, installing packages outside Arch and the systems
 without systemd (OpenRC, runit, s6, dinit) are written but not yet tested for
 real. Messages and the screen have been tried on labwc and through the
 ScreenCast portal of xdg-desktop-portal-wlr; GNOME's portal, KDE's spectacle
-and X11 are written but not yet tested on those desktops. Reports are welcome.
+and X11 are written but not yet tested on those desktops. Invitations are
+tested with private sshd instances and in the window, not yet between two
+real computers in different places. Reports are welcome.
 
 ## Uninstall
 
@@ -412,7 +421,7 @@ and X11 are written but not yet tested on those desktops. Reports are welcome.
 
 ## Development
 
-    make test                            # 224 tests, before a release; the integration tests run private sshd instances
+    make test                            # 254 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 

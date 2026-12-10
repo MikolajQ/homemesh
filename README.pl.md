@@ -13,7 +13,7 @@ SSH/SFTP, które ma każdy Linux.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pl/overview-dark.png">
-  <img alt="Okno HomeMesh: ten komputer z przełącznikiem udostępniania, co widzą inne komputery z czerwonym ostrzeżeniem, że połączone komputery mogą tu uruchamiać polecenia, i przyciskiem Wyłącz, dostęp spoza domu i zadania po zalogowaniu; połączone komputery z ich stanem, polem Podłączaj po zalogowaniu, przyciskami terminala i Otwórz oraz menu z Wyślij komunikat i Pokaż ekran; komputer w pobliżu gotowy do połączenia" src="docs/screenshots/pl/overview-light.png" width="544">
+  <img alt="Okno HomeMesh: ten komputer z przełącznikiem udostępniania, co widzą inne komputery z czerwonym ostrzeżeniem, że połączone komputery mogą tu uruchamiać polecenia, i przyciskiem Wyłącz, dostęp spoza domu i zadania po zalogowaniu; połączone komputery z ich stanem, polem Podłączaj po zalogowaniu, przyciskami terminala i Otwórz oraz menu z Wyślij komunikat i Pokaż ekran; komputer w pobliżu gotowy do połączenia; w Gdzie indziej przyciski Użyj zaproszenia i Zaproś" src="docs/screenshots/pl/overview-light.png" width="544">
 </picture>
 
 ## W skrócie
@@ -61,6 +61,13 @@ SSH/SFTP, które ma każdy Linux.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pl/away-dark.png">
   <img alt="Okno dostępu spoza domu z propozycją ustawienia Tailscale" src="docs/screenshots/pl/away-light.png">
+</picture>
+
+**Komputer gdzie indziej**: link z zaproszeniem.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pl/invite-dark.png">
+  <img alt="Okno zaproszenia z linkiem homemesh:invite, przyciskiem Kopiuj, terminem ważności i przyciskami Odwołaj zaproszenie i Zamknij" src="docs/screenshots/pl/invite-light.png">
 </picture>
 
 </td>
@@ -399,13 +406,15 @@ zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
 
 ## Stan
 
-Wersja 0.10: młoda. Sprawdzona między komputerami z systemami opartymi na Archu,
+Wersja 0.11: młoda. Sprawdzona między komputerami z systemami opartymi na Archu,
 z GNOME, KDE Plasma i LXQt. Oznaczanie wyłączonych komputerów sprawdzone z
 pcmanfm-qt; obsługa Dolphina, instalowanie pakietów poza Archem i systemy bez
 systemd (OpenRC, runit, s6, dinit) są napisane, ale jeszcze nie sprawdzone na
 żywo. Komunikaty i ekran sprawdzone na labwc i przez portal ScreenCast z
 xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 są napisane, ale
-jeszcze nie sprawdzone na tych pulpitach. Zgłoszenia mile widziane.
+jeszcze nie sprawdzone na tych pulpitach. Zaproszenia są sprawdzone na
+prywatnych instancjach sshd i w oknie, jeszcze nie między dwoma prawdziwymi
+komputerami w różnych miejscach. Zgłoszenia mile widziane.
 
 ## Odinstalowanie
 
@@ -414,7 +423,7 @@ jeszcze nie sprawdzone na tych pulpitach. Zgłoszenia mile widziane.
 
 ## Dla programistów
 
-    make test                            # 224 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 254 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 
