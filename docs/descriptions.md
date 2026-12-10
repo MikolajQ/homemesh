@@ -58,6 +58,9 @@ sandbox. Whatever is missing is installed with one button.
 - **Introductions**: pair a new computer with any member and the whole group
   learns about it, even members that are never on together with that one,
   through a signed letter of introduction; removals spread the same way.
+- **Invite a computer elsewhere**: a link made at home lets a computer at
+  work or at your parents' join the group through your VPN, valid once and
+  for a day; nobody has to confirm anything at home.
 - **In your file manager**: bookmarks for GTK file managers (GVfs) and
   Dolphin (KIO); a click mounts, optionally at login.
 - **Shows what is off**: a computer that is off is called “(off) laptop” in
@@ -89,7 +92,7 @@ sandbox. Whatever is missing is installed with one button.
   system daemon (the system's sshd serves the files, and one small process in
   your session marks the computers that are off); works with systemd, OpenRC,
   runit, s6 or dinit; ufw and firewalld handled.
-- **Terminal too**: `homemesh status`, `pair`, `share`, `remove`… for
+- **Terminal too**: `homemesh status`, `pair`, `invite`, `share`, `remove`… for
   computers without a screen.
 - **Careful with your system**: its own SSH key and config file; never
   touches your keys or lines it did not write; turning sharing off restores
@@ -114,7 +117,10 @@ Presence is a unicast UDP ping a minute between paired computers,
 answered to them only; a session process keeps the “(off)” marks in the GTK
 bookmarks and KDE's places and ends with the Wayland or X11 display. A root
 helper behind polkit configures sshd (keys only), the firewall and mDNS, and
-installs missing packages. 160 tests, including simulated computers with
+installs missing packages. An invitation carries a random 128-bit key;
+instead of the code, both sides prove they know it with an HMAC over the
+whole exchange, so the key never travels. 254 tests, including simulated
+computers with
 private sshd instances.
 
 ### Keywords
@@ -173,6 +179,9 @@ do odczytu, podawane z piaskownicy. Czego brakuje, instaluje jeden przycisk.
   się znany całej grupie, także członkom, którzy nigdy nie są włączeni razem z
   tamtym, dzięki podpisanemu listowi polecającemu; usunięcia rozchodzą się tak
   samo.
+- **Zaproszenie dla komputera gdzie indziej**: link zrobiony w domu pozwala
+  komputerowi w pracy albo u rodziców dołączyć do grupy przez twój VPN; działa
+  raz i przez dobę, a w domu nikt nie musi niczego potwierdzać.
 - **W twoim menedżerze plików**: zakładki dla menedżerów GTK (GVfs) i
   Dolphina (KIO); kliknięcie montuje, opcjonalnie po zalogowaniu.
 - **Widać, co jest wyłączone**: wyłączony komputer nazywa się w panelu
@@ -204,7 +213,7 @@ do odczytu, podawane z piaskownicy. Czego brakuje, instaluje jeden przycisk.
   bez demona w systemie (pliki podaje systemowy sshd, a jeden mały proces w
   twojej sesji oznacza wyłączone komputery); działa z systemd, OpenRC, runit,
   s6 i dinit; obsługuje ufw i firewalld.
-- **Także w terminalu**: `homemesh status`, `pair`, `share`, `remove`… dla
+- **Także w terminalu**: `homemesh status`, `pair`, `invite`, `share`, `remove`… dla
   komputerów bez ekranu.
 - **Ostrożny z systemem**: własny klucz SSH i własny plik konfiguracji; nie
   rusza twoich kluczy ani linii, których sam nie dopisał; wyłączenie
@@ -230,7 +239,9 @@ najpierw VPN-u. Obecność to jedno zapytanie UDP na minutę, wprost na
 adres połączonego komputera; odpowiedź dostają tylko połączone. Proces w sesji
 utrzymuje dopiski „(off)” w zakładkach GTK i miejscach KDE i kończy się razem z
 Waylandem albo X11. Pomocnik z uprawnieniami roota za polkit ustawia sshd
-(tylko klucze), zaporę i mDNS oraz instaluje brakujące pakiety. 160 testów, w
+(tylko klucze), zaporę i mDNS oraz instaluje brakujące pakiety. Zaproszenie
+niesie losowy klucz 128-bitowy; zamiast kodu obie strony udowadniają, że go
+znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 254 testy, w
 tym symulowane komputery z prywatnymi instancjami sshd.
 
 ### Słowa kluczowe
