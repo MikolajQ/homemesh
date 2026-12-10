@@ -409,7 +409,7 @@ zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
 
 ## Stan
 
-Wersja 0.11: młoda. Sprawdzona między komputerami z systemami opartymi na Archu,
+Wersja 0.12: młoda. Sprawdzona między komputerami z systemami opartymi na Archu,
 z GNOME, KDE Plasma i LXQt. Oznaczanie wyłączonych komputerów sprawdzone z
 pcmanfm-qt; obsługa Dolphina, instalowanie pakietów poza Archem i systemy bez
 systemd (OpenRC, runit, s6, dinit) są napisane, ale jeszcze nie sprawdzone na
