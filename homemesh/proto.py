@@ -16,6 +16,9 @@ Messages are JSON objects, one per line:
     asker -> answerer   nonce   {n: nonce_a}
     answerer -> asker   nonce   {n: nonce_b}            (asker checks commit)
     both                confirm {ok}                    (after the person decides)
+
+With an invitation (invite.py) both hellos carry its id, and proofs of its
+key take the place of the people's confirmation.
 """
 
 import hashlib
@@ -37,6 +40,10 @@ DECIDE_TIMEOUT = 300
 
 class PairingError(Exception):
     """Pairing stopped. The message is a sentence for the person."""
+
+
+class NotInvited(PairingError):
+    """What answers there does not have that invitation (invite.py): try elsewhere."""
 
 
 class Channel:
@@ -90,9 +97,13 @@ def _commit(nonce, offer):
     return hashlib.sha256(b"homemesh-commit-v1" + nonce + canonical(offer)).hexdigest()
 
 
-def _code(asker_offer, answerer_offer, nonce_a, nonce_b):
-    digest = hashlib.sha256(b"homemesh-code-v1" + canonical(asker_offer) + b"\0"
-                            + canonical(answerer_offer) + nonce_a + nonce_b).digest()
+def _digest(asker_offer, answerer_offer, nonce_a, nonce_b):
+    """Everything swapped, in one hash: the code comes from it, and the proofs of an invitation."""
+    return hashlib.sha256(b"homemesh-code-v1" + canonical(asker_offer) + b"\0"
+                          + canonical(answerer_offer) + nonce_a + nonce_b).digest()
+
+
+def _code(digest):
     number = f"{int.from_bytes(digest[:8], 'big') % 1_000_000:06d}"
     return f"{number[:3]} {number[3:]}"
 
@@ -115,21 +126,35 @@ REFUSALS = {
     "busy": lambda: _("The other computer is pairing with someone else right now. Try again in a "
                       "moment."),
     "not-ready": lambda: _("Sharing is off on the other computer. Turn it on there first."),
+    "no-invite": lambda: _("The invitation is no longer valid: it was used or cancelled, or it has expired. "
+                           "Make a new one on the other computer."),
+    "closed": lambda: _("HomeMesh is not open on the other computer. Open it there and try again."),
+    "wrong-key": lambda: _("The invitation does not fit. Perhaps part of the link is missing: copy all of it "
+                           "again."),
 }
 
 
-def initiate(chan, offer):
-    """Ask to pair. Returns (their offer, code)."""
-    chan.send({"t": "hello", "v": VERSION, **offer})
+def refusal(message):
+    reason = REFUSALS.get(message.get("reason"))
+    return PairingError(reason() if reason else _("The other computer refused."))
+
+
+def initiate(chan, offer, invite=None):
+    """Ask to pair, with the id of an invitation or without. Returns (their
+    offer, code, digest of everything swapped)."""
+    chan.send({"t": "hello", "v": VERSION, **offer, **({"invite": invite} if invite else {})})
     reply = chan.recv()
     kind = reply.get("t")
     if kind == "refuse":
-        reason = REFUSALS.get(reply.get("reason"))
-        raise PairingError(reason() if reason else _("The other computer refused."))
+        if invite and reply.get("reason") == "no-invite":
+            raise NotInvited(str(refusal(reply)))
+        raise refusal(reply)
     if kind != "hello" or not isinstance(reply.get("commit"), str):
         raise PairingError(_("The other computer sent something unexpected."))
     if reply.get("v") != VERSION:
         raise PairingError(_("The other computer has a different version of HomeMesh. Update both."))
+    if invite and reply.get("invite") != invite:  # a HomeMesh before 0.11 that took it for a pairing by code
+        raise NotInvited(_("The other computer has a different version of HomeMesh. Update both."))
     theirs = _offer(reply)
     nonce_a = os.urandom(32)
     chan.send({"t": "nonce", "n": nonce_a.hex()})
@@ -137,7 +162,8 @@ def initiate(chan, offer):
     if not hmac.compare_digest(_commit(nonce_b, theirs), reply["commit"]):
         raise PairingError(_("The data from the other computer does not add up: someone may be "
                              "posing as it. Stopped."))
-    return theirs, _code(offer, theirs, nonce_a, nonce_b)
+    digest = _digest(offer, theirs, nonce_a, nonce_b)
+    return theirs, _code(digest), digest
 
 
 def read_hello(chan):
@@ -150,14 +176,17 @@ def read_hello(chan):
     return hello
 
 
-def respond(chan, hello, offer):
-    """Answer a hello. Returns (their offer, code)."""
+def respond(chan, hello, offer, invite=None):
+    """Answer a hello; `invite`: the id of the invitation it names, which we have.
+    Returns (their offer, code, digest of everything swapped)."""
     theirs = _offer(hello)
     nonce_b = os.urandom(32)
-    chan.send({"t": "hello", "v": VERSION, **offer, "commit": _commit(nonce_b, offer)})
+    chan.send({"t": "hello", "v": VERSION, **offer, "commit": _commit(nonce_b, offer),
+               **({"invite": invite} if invite else {})})
     nonce_a = _nonce(chan.recv())
     chan.send({"t": "nonce", "n": nonce_b.hex()})
-    return theirs, _code(theirs, offer, nonce_a, nonce_b)
+    digest = _digest(theirs, offer, nonce_a, nonce_b)
+    return theirs, _code(digest), digest
 
 
 def refuse(chan, reason):
@@ -205,7 +234,8 @@ class Confirmation:
 
 
 class PairServer:
-    """Accepts pairing requests from the local network while HomeMesh is open."""
+    """Accepts pairing requests from the local network and Tailscale's range:
+    in the window while it is open, and in the watcher while an invitation waits."""
 
     def __init__(self, handler, port=None):
         base = port or int(os.environ.get("HOMEMESH_PORT", PORT))

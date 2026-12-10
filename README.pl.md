@@ -21,7 +21,7 @@ SSH/SFTP, które ma każdy Linux.
 | | |
 |---|---|
 | **Trzy kliknięcia** | *Włącz* udostępnianie, otwórz HomeMesh na drugim komputerze, kliknij *Połącz* i sprawdź, czy oba ekrany pokazują ten sam kod. Pasek u góry okna zawsze podpowiada następny krok, a gdy coś jest nie tak, proponuje naprawę. |
-| **Parowanie jak Bluetooth** | Komputery wymieniają klucze SSH i porównują sześciocyfrowy kod. Zgodne kody oznaczają, że nikt w sieci nie podmienił danych. Bez haseł, bez wpisywania adresów. |
+| **Parowanie jak Bluetooth** | Komputery wymieniają klucze SSH i porównują sześciocyfrowy kod. Zgodne kody oznaczają, że nikt w sieci nie podmienił danych. Bez haseł, bez wpisywania adresów. Komputer z innego miejsca dołącza zamiast tego linkiem z zaproszeniem. |
 | **Przedstawianie** | Nowy komputer wystarczy połączyć z dowolnym członkiem grupy, a pozna wszystkich; ci, których nie spotkał, dowiedzą się o nim przy najbliższym kontakcie. Członkowie, którzy nigdy nie są włączeni razem z tym, kto go połączył (choćby dwa systemy na zmianę na jednym laptopie), dostają zamiast tego jego podpisany list polecający. Usunięcie komputera rozchodzi się tak samo. |
 | **Twój menedżer plików** | Połączone komputery są zakładkami w menedżerach GTK (GVfs) i w Dolphinie (KIO). Kliknięcie montuje; opcjonalnie montują się po zalogowaniu. Wyłączony komputer ma dopisek: *(off) laptop*. |
 | **Wybierasz, co udostępniasz** | Cały katalog domowy albo tylko wybrane foldery, każdy do odczytu i zapisu albo tylko do odczytu. Wybrane foldery idą z piaskownicy: reszty katalogu domowego, kluczy i systemu po prostu tam nie ma. |
@@ -97,7 +97,8 @@ pyta, albo `homemesh enable --install`.
    potwierdź na obu.
 
 Drugi komputer jest już w panelu bocznym menedżera plików. Trzeci komputer
-wystarczy połączyć z którymkolwiek z dwóch.
+wystarczy połączyć z którymkolwiek z dwóch. Komputer, który jest gdzie indziej,
+dołącza z [zaproszeniem](#komputer-gdzie-indziej-zaproszenia).
 
 ## Poza domem
 
@@ -156,6 +157,38 @@ VPN, który prowadzisz sam, zostaje włączony: wyłącz go tam, gdzie go ustawi
 VPN pomaga także w domu, w którym [sieć lokalna się
 zrywa](docs/local-network.pl.md): po drugim zerwaniu w ciągu trzech dni SSH
 próbuje najpierw VPN-u.
+
+## Komputer gdzie indziej: zaproszenia
+
+Łączenie kodem wymaga kogoś przy obu komputerach. Dla komputera, który jest
+gdzie indziej, na przykład w pracy albo u rodziców, zrób w domu zaproszenie:
+*Gdzie indziej* → **Zaproś…** (`homemesh invite`). To link:
+
+    homemesh:invite?from=desk&at=100.101.102.103&key=…
+
+Wyślij go sobie, na przykład mailem albo komunikatorem. Na drugim komputerze
+otwórz link (HomeMesh obsługuje linki `homemesh:`) albo wklej go w **Użyj
+zaproszenia…** (`homemesh join LINK`) i kliknij **Dołącz**. W domu nikt nie musi
+niczego potwierdzać: robi to klucz z linku. Nowy komputer jest wtedy połączony
+z tym, który go zaprosił, a reszta grupy dowiaduje się o nim jak zwykle.
+Powiadomienie w domu mówi, że dołączył.
+
+Czego to wymaga:
+- **Tej samej sieci VPN na obu**, na przykład Tailscale z tym samym kontem
+  (*Poza domem*): zaproszenie podaje adresy VPN tego komputera i tylko tak oba
+  się łączą, przy łączeniu i później. Bez VPN-u okno najpierw proponuje
+  ustawienie Tailscale.
+- **Włączonego komputera w domu, z otwartą sesją na Twoim koncie**, dopóki
+  drugi nie dołączy. Okno można zamknąć: na zaproszony komputer czeka proces
+  w Twojej sesji (watcher). Bez sesji pulpitu `homemesh invite` czeka sam.
+- **HomeMesh 0.11 lub nowszego na obu.**
+
+Zaproszenie działa raz i przez dobę; jest jedno naraz, a **Odwołaj
+zaproszenie** (`homemesh invite --cancel`) kończy je wcześniej. Każdy, kto ma
+link i jest w tej samej sieci VPN albo w Twojej sieci domowej, może dołączyć do
+grupy, więc traktuj link jak klucz. Udostępnianie ustawione przez starszy
+HomeMesh z ufw albo firewalld otwierało dla VPN-ów tylko SSH; pierwsze
+zaproszenie otwiera im też porty łączenia, po haśle administratora.
 
 ## Co widzą inne komputery
 
@@ -236,6 +269,9 @@ pulpitu także bez systemd: HomeMesh znajduje go wśród procesów twojej sesji.
     homemesh pair            # wybierz komputer w pobliżu i połącz kodem
     homemesh pair --wait     # czekaj, aż inny komputer się połączy
     homemesh pair NAZWA|ADRES[:PORT]
+    homemesh invite          # link dla komputera gdzie indziej (przez VPN)
+    homemesh invite --cancel
+    homemesh join LINK       # dołącz do grupy z zaproszeniem
     homemesh remove NAZWA    # usuń komputer z grupy
     homemesh sync            # uzgodnij grupę teraz
     homemesh share           # co widzą inne komputery
@@ -262,7 +298,7 @@ Pomocnik:
   (`/etc/ssh/sshd_config.d/10-homemesh.conf`);
 - uruchamia go przy starcie systemu, z systemd, OpenRC, runit, s6 albo dinit;
 - otwiera zaporę (ufw albo firewalld) dla sieci lokalnej: 22/tcp, 41753/udp i
-  41753–41762/tcp, a na interfejsach VPN samo SSH;
+  41753–41762/tcp, a na interfejsach VPN SSH i 41753–41762/tcp, dla zaproszeń;
 - włącza mDNS, jeśli `nazwa.local` jeszcze nie działa: w systemd-resolved
   (`/etc/systemd/resolved.conf.d/zz-homemesh-mdns.conf`; jako ostatni plik
   nadpisuje też wcześniejsze `MulticastDNS=no`), a jeśli się nie da, przez Avahi.
@@ -279,6 +315,18 @@ rozgłaszanie ustaje.
 co komputery wymieniły, a strona odpowiadająca najpierw zobowiązuje się do
 swojej liczby losowej i ujawnia ją dopiero potem. To schemat porównania liczb
 z Bluetooth: ktoś po drodze ma jedną szansę na milion, że kody wyjdą zgodne.
+
+**Zaproszenia** zastępują osobę, która w domu potwierdziłaby kod. Link zawiera
+losowy klucz 128-bitowy; powitania wskazują zaproszenie identyfikatorem
+wyliczonym z klucza, a po zwykłej wymianie każda strona wysyła HMAC kluczem z
+całej wymiany, najpierw komputer z zaproszeniem. Klucz nigdy więc nie podróżuje,
+a dowód obowiązuje tylko dla wymienionych kluczy i tylko w tym jednym
+połączeniu. Zaproszony komputer próbuje kolejno dziesięciu portów łączenia
+(druga osoba na komputerze w domu ma następny). W domu zaproszenie przyjmuje
+okno, dopóki jest otwarte, a `homemesh watch` nasłuchuje na porcie łączenia
+tak długo, jak czeka zaproszenie, i tylko wtedy. Oba przyjmują je tylko z sieci
+lokalnej albo przez VPN (adres Tailscale, który przychodzi trasą domyślną, jest
+odrzucany: niektórzy dostawcy internetu też używają tego zakresu).
 
 **Pliki**: każda strona zapisuje
 - klucz drugiej w `~/.ssh/authorized_keys`, ważny tylko z adresów prywatnych i
@@ -339,7 +387,11 @@ zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
 - Klucze działają tylko z adresów prywatnych i z adresów VPN danego komputera.
   `sshd` przestaje przyjmować hasła przez sieć.
 - Parowanie i wykrywanie przyjmują tylko sieć lokalną (oraz adresy
-  Tailscale/NetBird przy parowaniu po adresie z terminala).
+  Tailscale/NetBird przy parowaniu po adresie z terminala i przy zaproszeniach).
+- Link z zaproszeniem jest przez dobę, albo do użycia lub odwołania, tyle wart
+  co klucz do Twojej grupy; działa tylko z Twojej sieci VPN albo sieci domowej.
+  Otwarcie linku nigdy samo nie łączy: okno najpierw pyta, a próbowane są tylko
+  adresy sieci prywatnych i VPN.
 - List polecający wnosi tylko kartę, którą podpisujący widział, podpisaną w
   całości, i tylko od członka, któremu ten komputer już ufa: kto skopiuje go z
   sieci, może przekazać tę kartę i nic więcej. Listy są przyjmowane z tych

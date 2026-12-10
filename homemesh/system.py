@@ -21,6 +21,42 @@ def sharing_configured():
     return os.path.exists(os.environ.get("HOMEMESH_SSHD_DROPIN", str(paths.SSHD_DROPIN)))
 
 
+# Written by the root helper (open_firewall) for us to read.
+FIREWALL_MARK = "/var/lib/homemesh/firewall"
+
+
+def firewall_ready():
+    """Can computers in a VPN reach the pairing ports here? Not when a firewall
+    was opened by a HomeMesh before 0.11: that let VPNs reach SSH only."""
+    try:
+        with open(os.environ.get("HOMEMESH_FIREWALL_MARK", FIREWALL_MARK)) as f:
+            if json.load(f).get("invites") is True:
+                return True
+    except (OSError, ValueError, AttributeError):
+        pass
+    return not firewall_on()
+
+
+def firewall_on():
+    """Is ufw or firewalld on? As far as a user can tell."""
+    if any(os.path.exists(path) for path in ("/usr/sbin/ufw", "/usr/bin/ufw", "/sbin/ufw")):
+        try:
+            with open("/etc/ufw/ufw.conf") as f:
+                if re.search(r"^\s*ENABLED\s*=\s*yes", f.read(), re.M | re.I):
+                    return True
+        except OSError:
+            return True  # unreadable: better ask once too many
+    tool = shutil.which("firewall-cmd") or next(
+        (path for path in ("/usr/bin/firewall-cmd", "/usr/sbin/firewall-cmd") if os.path.exists(path)), None)
+    if tool:
+        try:
+            done = subprocess.run([tool, "--state"], capture_output=True, text=True, timeout=5)
+            return done.stdout.strip() == "running"
+        except (OSError, subprocess.TimeoutExpired):
+            return True
+    return False
+
+
 def port_open(host, port, timeout=1.5):
     try:
         with socket.create_connection((host, port), timeout=timeout):

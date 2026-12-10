@@ -18,8 +18,9 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import (APP_ID, APP_NAME, __version__, breaks, letters, message, paths, proto, remote, render,  # noqa: E402
-               screen, share, state, sync, system, tailscale, terminal, vpn, watch)
+from . import (APP_ID, APP_NAME, __version__, breaks, desktop, invite, letters, message, netroute,  # noqa: E402
+               pairing, paths, proto, remote, render, screen, share, state, sync, system, tailscale, terminal, vpn,
+               watch)
 from .discovery import Discovery  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pairing import Session  # noqa: E402
@@ -446,6 +447,191 @@ class AwayDialog(Dialog):
             self.result_steps.append(hbox(10, icon, label(system.step_text(item), wrap=True, chars=50)))
         self.add_button(_("Close"), self.close)
         self.add_button(_("Try again"), self.start, "suggested-action")
+
+
+class InviteDialog(Dialog):
+    """An invitation for a computer elsewhere (invite.py): first what it takes, then the link."""
+
+    def __init__(self, parent, demo=None):
+        super().__init__(parent, _("Invite a computer"), 520)
+        self.window = parent
+        self.item = None
+        self.closed = False
+        self.stack = page_stack()
+        self.content(self.stack)
+
+        self.need_title = label("", "big", wrap=True)
+        self.need_text = label("", wrap=True)
+        self.stack.add_named(page(self.need_title, self.need_text), "need")
+
+        spinner = Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER)
+        spinner.set_size_request(32, 32)
+        self.work_title = label("", "big", wrap=True, xalign=0.5)
+        self.work_text = label("", wrap=True, xalign=0.5)
+        self.stack.add_named(page(spinner, self.work_title, self.work_text, margin=12), "work")
+
+        self.link = Gtk.Entry(editable=False, hexpand=True)
+        self.link.add_css_class("monospace")
+        self.copy_button = button(_("Copy"), self.copy)
+        self.until = label("", wrap=True)
+        self.stack.add_named(vbox(
+            12, label(_("An invitation for a computer elsewhere"), "big", wrap=True),
+            label(_("On the other computer, open this link, or paste it into HomeMesh there under “Use an "
+                    "invitation…”. Send it to yourself, by e-mail or a messenger, say."), wrap=True),
+            hbox(8, self.link, self.copy_button), self.until,
+            label(_("The other computer needs HomeMesh 0.11 or later and the same VPN. Whoever has the link and is "
+                    "in that VPN or on this network can join the group: treat it like a key."),
+                  "dim", "small", wrap=True)), "link")
+        self.connect("close-request", self._closing)
+        if demo:
+            self.show_link(demo)
+        else:
+            self.start()
+
+    def _closing(self, *_args):
+        self.closed = True
+        if self.window.invite_dialog is self:
+            self.window.invite_dialog = None
+        return False
+
+    def start(self):
+        window = self.window
+        with state.transaction() as st:
+            item = invite.current(st)
+        if item:
+            self.show_link(item)
+        elif not window.is_ready:
+            self.need(_("First, turn sharing on"),
+                      _("The invited computer gets access to this one like any paired computer, and this one "
+                        "to it. That needs sharing on here."),
+                      _("Turn on"), lambda: (self.close(), window.enable()))
+        elif not invite.addresses():
+            self.need(_("First, a VPN for both computers"),
+                      _("At home, computers find each other on the local network. From elsewhere they reach "
+                        "each other through a VPN that both are in. HomeMesh can set up Tailscale here; then do "
+                        "the same on the other computer, with the same account."),
+                      _("Set up Tailscale…"), lambda: (self.close(), window.show_away()))
+        elif not system.firewall_ready():
+            self.open_firewall()
+        else:
+            self.create()
+
+    def need(self, title, text, action, callback):
+        self.need_title.set_text(title)
+        self.need_text.set_text(text)
+        self.stack.set_visible_child_name("need")
+        self.clear_buttons()
+        self.add_button(_("Close"), self.close)
+        self.set_focus(self.add_button(action, callback, "suggested-action"))
+
+    def open_firewall(self):
+        self.work_title.set_text(_("Opening the firewall to VPNs…"))
+        self.work_text.set_text(_("The firewall here lets VPNs reach only SSH, and the invited computer comes "
+                                  "through the pairing ports. If a window asks for the administrator password, "
+                                  "enter it."))
+        self.stack.set_visible_child_name("work")
+        self.clear_buttons()
+        self.add_button(_("Cancel"), self.close)
+
+        def work():
+            result = system.run_helper(["firewall"])
+            idle(self._firewall_opened, result)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _firewall_opened(self, result):
+        if self.closed:
+            return
+        if result.ok:
+            self.create()
+            return
+        problems = [system.step_text(item) for item in result.steps if not item.get("ok")]
+        self.need(_("The firewall stays closed to VPNs"), " ".join(problems + [result.error or ""]).strip(),
+                  _("Try again"), self.open_firewall)
+
+    def create(self):
+        at = invite.addresses()
+        if not at:
+            self.start()
+            return
+        with state.transaction() as st:
+            item = invite.current(st) or invite.create(st, at)
+        self.window.invitation_changed()
+        self.show_link(item)
+
+    def show_link(self, item):
+        self.item = item
+        self.link.set_text(invite.link_of(item, hostname()))
+        self.until.set_text(_("It works once, until {until}. Until then this computer has to stay on, with you "
+                              "logged in; the HomeMesh window may be closed.")
+                            .format(until=invite.until_text(item["expires"])))
+        self.stack.set_visible_child_name("link")
+        self.clear_buttons()
+        self.add_button(_("Cancel the invitation"), self.cancel_invitation, "destructive-action")
+        self.set_focus(self.add_button(_("Close"), self.close, "suggested-action"))
+
+    def copy(self):
+        self.get_clipboard().set(self.link.get_text())
+        self.copy_button.set_label(_("Copied"))
+        GLib.timeout_add(2000, lambda: (self.copy_button.set_label(_("Copy")), False)[1])
+
+    def cancel_invitation(self):
+        with state.transaction() as st:
+            invite.cancel(st)
+        self.close()
+        self.window.invitation_changed()
+        self.window.toast(_("The invitation is cancelled."))
+
+
+class JoinDialog(Dialog):
+    """An invitation from another computer, pasted or opened as a link: then pairing with it."""
+
+    def __init__(self, parent, text=""):
+        super().__init__(parent, _("Use an invitation"), 520)
+        self.window = parent
+        self.invitation = None
+        self.entry = Gtk.Entry(hexpand=True, placeholder_text="homemesh:invite?from=…")
+        self.entry.add_css_class("monospace")
+        self.entry.connect("changed", lambda *_a: self._changed())
+        self.entry.connect("activate", lambda *_a: self.invitation and self._join())
+        self.status = label("", wrap=True)
+        self.away = button(_("Set up Tailscale…"), lambda: (self.close(), parent.show_away()))
+        self.away.set_halign(Gtk.Align.START)
+        self.content(label(_("Use an invitation"), "big"),
+                     label(_("Paste the link from the invitation that you made on your other computer."), wrap=True),
+                     self.entry, self.status, self.away,
+                     label(_("Paired computers have full access to each other's home folders. Pair "
+                             "only your own computers."), "dim", "small", wrap=True))
+        self.add_button(_("Cancel"), self.close)
+        self.join = self.add_button(_("Join"), self._join, "suggested-action")
+        self.entry.set_text(text)
+        self._changed()
+
+    def _changed(self):
+        text = self.entry.get_text().strip()
+        self.invitation = None
+        self.away.set_visible(False)
+        try:
+            invitation = invite.parse(text) if text else None
+        except ValueError:
+            invitation = None
+        if not text:
+            self.status.set_text("")
+        elif invitation is None:
+            self.status.set_text(_("This is not a whole HomeMesh invitation. Copy all of the link."))
+        elif not self.window.is_ready:
+            self.status.set_text(_("First turn sharing on on this computer: “Turn on” at the top of the window."))
+        elif not any(netroute.routed(address) for address in invitation.at):
+            self.status.set_text(pairing.not_in_vpn_text(invitation.name))
+            self.away.set_visible(True)
+        else:
+            self.invitation = invitation
+            self.status.set_text(_("From {name}: “Join” adds this computer to its group.").format(name=invitation.name))
+        self.join.set_sensitive(self.invitation is not None)
+
+    def _join(self):
+        invitation = self.invitation
+        self.close()
+        self.window.start_joining(invitation)
 
 
 class BreaksDialog(Dialog):
@@ -1071,6 +1257,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.tunnels = []
         self.away_busy = False
         self.screens = {}  # open views of other screens, by computer
+        self.invite_dialog = None
         self.screen_missing, self.screen_grant, self.granting = [], False, False
 
         header = Gtk.HeaderBar()
@@ -1148,10 +1335,26 @@ class MainWindow(Gtk.ApplicationWindow):
         searching.add_css_class("placeholder")
         self.nearby_list.set_placeholder(searching)
 
+        self.invite_text = label("", "dim", "small", wrap=True)
+        invite_texts = vbox(2, label(_("A computer somewhere else"), "heading"), self.invite_text)
+        invite_texts.set_hexpand(True)
+        invite_icon = Gtk.Image.new_from_icon_name("mail-send-symbolic")
+        invite_icon.set_pixel_size(24)
+        invite_icon.set_valign(Gtk.Align.START)
+        self.invite_button = button(_("Invite…"), self.show_invite)
+        invite_buttons = hbox(8, button(_("Use an invitation…"), lambda: self.ask_join()), self.invite_button)
+        invite_buttons.set_halign(Gtk.Align.END)
+        invite_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        invite_list.add_css_class("boxed")
+        row = Gtk.ListBoxRow(activatable=False)
+        row.set_child(vbox(10, hbox(12, invite_icon, invite_texts), invite_buttons))
+        invite_list.append(row)
+
         content = vbox(18, self.hint,
                        vbox(8, label(_("This computer"), "heading"), this_list),
                        vbox(8, label(_("Paired computers"), "heading"), self.peer_list),
                        vbox(8, label(_("Nearby"), "heading"), self.nearby_list),
+                       vbox(8, label(_("Elsewhere"), "heading"), invite_list),
                        margin=18)
         scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         scrolled.set_child(content)
@@ -1224,6 +1427,26 @@ class MainWindow(Gtk.ApplicationWindow):
         self.rebuild_peers()
         self.refresh_nearby()
         self.update_this()
+        self.update_invite()
+
+    def update_invite(self):
+        item = invite.current(self.st)
+        if item:
+            self.invite_text.set_text(_("An invitation waits until {until}. Until then this computer has to stay "
+                                        "on, with you logged in.").format(until=invite.until_text(item["expires"])))
+            self.invite_button.set_label(_("Show the invitation…"))
+        else:
+            self.invite_text.set_text(_("Not on this network? Invite it with a link. The two computers reach "
+                                        "each other through a VPN, such as Tailscale with the same account."))
+            self.invite_button.set_label(_("Invite…"))
+        dialog = self.invite_dialog
+        if dialog and dialog.item and (item is None or item["id"] != dialog.item["id"]):
+            dialog.close()  # used up, cancelled or expired
+
+    def invitation_changed(self):
+        self.st = state.load()
+        self.update_invite()
+        watch.follow(self.st)  # it waits for the invited computer while the window is closed
 
     def rebuild_peers(self):
         clear(self.peer_list)
@@ -1341,7 +1564,8 @@ class MainWindow(Gtk.ApplicationWindow):
         elif not peers:
             hint("step", "go-next-symbolic", _("Step 2 of 3: open HomeMesh on the other computer"),
                  _("Install and start HomeMesh on another computer on the same network. It will "
-                   "appear below, under “Nearby”."))
+                   "appear below, under “Nearby”.") + " " + _("Is it somewhere else? Invite it, under "
+                                                             "“Elsewhere”."))
         elif not self.gvfs and not system.kde() and self.gvfs_installed:
             hint("step", "go-next-symbolic", _("Log out and back in"),
                  _("After that, your file manager can open the paired computers."))
@@ -1444,6 +1668,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def _tick_online(self):
         self.check_online()
+        self.update_invite()  # it may have expired
         return True
 
     def _tick_system(self):
@@ -1542,7 +1767,7 @@ class MainWindow(Gtk.ApplicationWindow):
             st["login"] = wanted
             render.apply(st)
         self.st["login"] = wanted
-        watch.start(self.st) if wanted else watch.stop()
+        watch.follow(self.st)  # without "At login", it stays for an invitation only
         switch.set_state(wanted)
         for row in self.peer_rows.values():
             row.set_login(wanted)
@@ -1550,6 +1775,14 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def show_away(self):
         AwayDialog(self, self.tunnels).present()
+
+    def show_invite(self):
+        if self.invite_dialog is None:
+            self.invite_dialog = InviteDialog(self)
+        self.invite_dialog.present()
+
+    def ask_join(self, text=""):
+        JoinDialog(self, text).present()
 
     def away_changed(self):
         """After turning Tailscale on or off: show it, and tell the group."""
@@ -1656,6 +1889,12 @@ class MainWindow(Gtk.ApplicationWindow):
             ["set-hostname", name], _("New name: {name}.local").format(name=name))).present()
 
     def start_pairing(self, entry):
+        self._start_session(entry["name"], lambda session: session.ask(entry["ip"], entry["port"]))
+
+    def start_joining(self, invitation):
+        self._start_session(invitation.name, lambda session: session.join(invitation))
+
+    def _start_session(self, name, run):
         with self.pair_lock:
             if self.session:
                 self.toast(_("Already pairing with another computer."))
@@ -1664,23 +1903,33 @@ class MainWindow(Gtk.ApplicationWindow):
             session = Session(ui)
             ui.session = session
             self.session = session
-        ui.dialog = PairDialog(self, entry["name"], asking=True, session=session)
+        ui.dialog = PairDialog(self, name, asking=True, session=session)
         ui.dialog.present()
 
         def work():
             ok = False
             try:
-                ok = session.ask(entry["ip"], entry["port"])
+                ok = run(session)
             finally:
                 self._session_ended(ok)
         threading.Thread(target=work, daemon=True).start()
 
-    def on_pair_request(self, chan, _address):
+    def on_pair_request(self, chan, address):
         """Runs in the pairing server's thread."""
         try:
             hello = proto.read_hello(chan)
         except PairingError:
             return  # not a pairing request (a port check, a scanner)
+        if pairing.wants_invite(hello):
+            card = pairing.answer_invite(chan, hello, address)
+            chan.close()
+            if card is not None:
+                title = watch.joined_text(card["name"])
+                if not os.environ.get("HOMEMESH_HOME"):  # not in tests
+                    desktop.notify(*title)
+                idle(self.toast, title[0])
+                self._paired()
+            return
         with self.pair_lock:
             if self.session or not self.is_ready:
                 proto.refuse(chan, "busy" if self.session else "not-ready")
@@ -1699,11 +1948,15 @@ class MainWindow(Gtk.ApplicationWindow):
         with self.pair_lock:
             self.session = None
         if ok:
-            idle(self.refresh_state)
-            sync.sync_all()
-            idle(self.refresh_state)
-            idle(self.check_online)
-            idle(lambda: watch.start(self.st))
+            self._paired()
+
+    def _paired(self):
+        """After a pairing, in its thread: the group learns about it."""
+        idle(self.refresh_state)
+        sync.sync_all()
+        idle(self.refresh_state)
+        idle(self.check_online)
+        idle(lambda: watch.start(self.st))
 
     def ask_message(self, pid):
         peer = self.st["peers"].get(pid)
@@ -1867,6 +2120,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.nearby_list.append(NearbyRow(self, entry, True))
         self.update_this()
         self.update_hint()
+        self.update_invite()
 
 
 def demo_names():
@@ -1893,7 +2147,8 @@ def save_screenshot(widget, path):
 class App(Gtk.Application):
     def __init__(self, options):
         flags = Gio.ApplicationFlags.NON_UNIQUE if options.get("screenshot") else Gio.ApplicationFlags.DEFAULT_FLAGS
-        super().__init__(application_id=APP_ID, flags=flags)
+        # An invitation link comes as a file to open, also to a window that is open already.
+        super().__init__(application_id=APP_ID, flags=flags | Gio.ApplicationFlags.HANDLES_OPEN)
         self.options = options
         self.window = None
 
@@ -1926,6 +2181,13 @@ class App(Gtk.Application):
         if shot:
             GLib.timeout_add(1200, self._shoot, shot)
 
+    def do_open(self, files, _count, _hint):
+        self.do_activate()
+        for gfile in files:
+            uri = gfile.get_uri()
+            if invite.is_link(uri):
+                self.window.ask_join(uri)
+
     def _shoot(self, path):
         target = self.window.content
         if self.options.get("breaks-help"):
@@ -1943,6 +2205,13 @@ class App(Gtk.Application):
             dialog = ShareDialog(self.window, {"mode": "folders", "folders": [
                 {"path": f"/home/{user}/{public}", "readonly": False},
                 {"path": f"/home/{user}/{music}", "readonly": True}], "shell": True}, lambda new: None)
+            dialog.present()
+            GLib.timeout_add(800, lambda: (save_screenshot(dialog.get_child(), path), self.quit(), False)[2])
+            return False
+        if self.options.get("invite"):
+            now = time.time()
+            dialog = InviteDialog(self.window, demo={"id": "0" * 16, "key": "5d" * 16, "at": ["100.101.102.103"],
+                                                     "made": now, "expires": now + invite.LIFETIME})
             dialog.present()
             GLib.timeout_add(800, lambda: (save_screenshot(dialog.get_child(), path), self.quit(), False)[2])
             return False
@@ -1967,11 +2236,13 @@ class App(Gtk.Application):
 
 def run(argv):
     options = {"demo": "--demo" in argv, "dark": "--dark" in argv, "pair": "--pair" in argv,
-               "share": "--share" in argv, "vpn-help": "--vpn-help" in argv, "breaks-help": "--breaks-help" in argv}
+               "share": "--share" in argv, "vpn-help": "--vpn-help" in argv, "breaks-help": "--breaks-help" in argv,
+               "invite": "--invite" in argv}
     if "--breaks" in argv or options["breaks-help"]:
         options["demo"] = options["demo"] and "breaks"
     if "--waiting" in argv:
         options["demo"] = options["demo"] and "waiting"
     if "--screenshot" in argv:
         options["screenshot"] = argv[argv.index("--screenshot") + 1]
-    return App(options).run([sys.argv[0]])
+    links = [arg for arg in argv if invite.is_link(arg)][:1]
+    return App(options).run([sys.argv[0], *links])

@@ -14,7 +14,9 @@ up every five minutes. That is enough, because HomeMesh asks everyone when it
 starts, when the network changes and after sleep, and so is noticed at once.
 
 It also hands out and takes in letters of introduction (letters.py): a
-computer that is on but gives no answer may not know this one yet.
+computer that is on but gives no answer may not know this one yet. And while
+an invitation waits (invite.py), it takes the computer that brings it, also
+before this one is paired with any.
 """
 
 import ctypes
@@ -31,7 +33,9 @@ from collections import deque
 from pathlib import Path
 from queue import Empty, SimpleQueue
 
-from . import __version__, breaks, letters, paths, presence, render, state, sync, system, wifi
+from . import __version__, breaks, desktop, invite, letters, pairing, paths, presence, proto, render, state, sync, \
+    system, wifi
+from .i18n import _
 
 PACE = float(os.environ.get("HOMEMESH_TEST_PACE", "1"))  # tests only
 ASK = 60 * PACE  # a computer whose HomeMesh answers
@@ -185,6 +189,8 @@ class Watcher:
         self.st = None
         self.stamp = None
         self.seen = {}
+        self.inviter = None  # takes the computer with our invitation
+        self.invite_due = None  # when the invitation expires
         self.marked = {}
         self.sockets = {}
         self.stopping = False
@@ -325,7 +331,8 @@ class Watcher:
     # ------------------------------------------------------------- checks
 
     def refresh(self):
-        """Take in changes of the group. False when there is nothing to watch."""
+        """Take in changes of the group. False when there is nothing to do:
+        nothing to watch, no invitation waiting."""
         try:
             stat = os.stat(paths.state_file())
         except FileNotFoundError:
@@ -338,14 +345,54 @@ class Watcher:
             if self.told is None:  # it was told at login or is being told right now
                 self.told = self.st["self"]["updated"]
             now = time.monotonic()
-            for pid, peer in self.st["peers"].items():
+            # Without "At login" it runs only for an invitation, and watches nobody.
+            watched = self.st["peers"] if self.st.get("login", True) else {}
+            for pid, peer in watched.items():
                 if pid not in self.seen:
                     self.seen[pid] = Seen(now)
                 elif state.card_of(before.get(pid, {})) != state.card_of(peer):
                     self.seen[pid].hurry(now, (0,))
-            for pid in set(self.seen) - set(self.st["peers"]):
+            for pid in set(self.seen) - set(watched):
                 del self.seen[pid]
-        return bool(self.st["peers"]) and self.st.get("login", True)
+        self.serve_invitation()
+        return bool(self.seen) or self.inviter is not None
+
+    # -------------------------------------------------------- invitation
+
+    def serve_invitation(self):
+        """Listen on a pairing port while an invitation waits, and only then."""
+        item = invite.current(self.st)
+        if item and self.inviter is None:
+            try:
+                self.inviter = proto.PairServer(self._invited)
+            except OSError as error:
+                print(f"homemesh: cannot wait for the invited computer: {error}", file=sys.stderr)
+        elif item is None and self.inviter is not None:
+            self.inviter.close()
+            self.inviter = None
+        if item is None and "invite" in self.st:  # expired
+            with state.transaction() as st:
+                invite.tidy(st)
+        self.invite_due = time.monotonic() + item["expires"] - time.time() if item else None
+
+    def _invited(self, chan, address):
+        """In the pairing server's thread."""
+        try:
+            hello = proto.read_hello(chan)
+        except proto.PairingError:
+            return  # not a pairing request (a port check, a scanner)
+        if not pairing.wants_invite(hello):
+            proto.refuse(chan, "closed")  # pairing by code needs the window
+            return
+        card = pairing.answer_invite(chan, hello, address)
+        chan.close()
+        if card is None:
+            return
+        self.wake()
+        if not os.environ.get("HOMEMESH_HOME"):  # not in tests
+            desktop.notify(*joined_text(card["name"]))
+        self.sync_all()  # the group learns about it now, and it about the group
+        self.wake()
 
     def start_checks(self, now):
         for pid, seen in self.seen.items():
@@ -475,6 +522,8 @@ class Watcher:
         times = [seen.next() for seen in self.seen.values() if not seen.busy]
         if self.settle is not None:
             times.append(self.settle)
+        if self.invite_due is not None:
+            times.append(self.invite_due)
         if longest is not None:
             times.append(now + longest)
         timeout = max(0, min(times) - time.monotonic()) if times else None
@@ -497,6 +546,8 @@ class Watcher:
         self.leave()
 
     def leave(self):
+        if self.inviter is not None:
+            self.inviter.close()
         for pid, seen in self.seen.items():
             if seen.on and seen.reach.answers:
                 try:
@@ -600,9 +651,16 @@ def run():
     return 0
 
 
+def joined_text(name):
+    """(title, text) of the notification when a computer came with our invitation."""
+    return (_("{name} joined the group").format(name=name),
+            _("It came with the invitation made on this computer. If that was not you, remove {name} in "
+              "HomeMesh.").format(name=name))
+
+
 def start(st):
     """Start the watcher unless it runs (it finds that out itself) or has nothing to do."""
-    if not st["peers"] or not st.get("login", True) or os.environ.get("HOMEMESH_HOME"):
+    if not (st["peers"] and st.get("login", True) or invite.current(st)) or os.environ.get("HOMEMESH_HOME"):
         return
     if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         return
@@ -611,6 +669,14 @@ def start(st):
                          stderr=subprocess.DEVNULL, start_new_session=True, cwd="/")
     except OSError:
         pass
+
+
+def follow(st):
+    """Start the watcher, or end it when it has nothing to do any more."""
+    if st["peers"] and st.get("login", True) or invite.current(st):
+        start(st)
+    else:
+        stop()
 
 
 def stop(timeout=3):

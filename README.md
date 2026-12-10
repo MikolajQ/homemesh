@@ -21,7 +21,7 @@ Linux computer already has.
 | | |
 |---|---|
 | **Three clicks** | *Turn on* sharing, open HomeMesh on the other computer, click *Connect* and check that both screens show the same code. A bar at the top of the window always says what to do next and offers a fix when something is wrong. |
-| **Paired like Bluetooth** | Computers swap SSH keys and compare a six-digit code. If the codes match, nobody on the network tampered with the exchange. No passwords, no typing addresses. |
+| **Paired like Bluetooth** | Computers swap SSH keys and compare a six-digit code. If the codes match, nobody on the network tampered with the exchange. No passwords, no typing addresses. A computer elsewhere joins with an invitation link instead. |
 | **Introductions** | Pair a new computer with any member of the group and it gets to know all of them; members it never met learn about it the next time they talk. Members that are never on together with the one that paired it, such as two systems that take turns on one laptop, take its signed letter of introduction instead. Removing a computer spreads the same way. |
 | **Your file manager** | Paired computers appear as bookmarks in GTK file managers (GVfs) and in Dolphin (KIO). A click mounts; optionally they mount at login. A computer that is off is marked: *(off) laptop*. |
 | **Choose what to share** | The whole home folder, or only chosen folders, each read-write or read-only. Chosen folders are served from a sandbox: the rest of your home, your keys and the system are simply not there. |
@@ -99,7 +99,8 @@ missing packages* and installs it with your distribution's package manager
    on both.
 
 The other computer is now in your file manager's sidebar. To add a third
-computer, pair it with either of the two.
+computer, pair it with either of the two. A computer that is somewhere else
+joins with an [invitation](#a-computer-elsewhere-invitations).
 
 ## Away from home
 
@@ -156,6 +157,38 @@ A VPN you run by hand stays on: turn it off where you set it up.
 The VPN also helps at home where the [local network keeps
 breaking](docs/local-network.md): after the second break in three days SSH
 tries the VPN first.
+
+## A computer elsewhere: invitations
+
+Pairing with a code needs someone at both computers. For a computer that is
+somewhere else, say at work or with your parents, make an invitation at home:
+*Elsewhere* → **Invite…** (`homemesh invite`). It is a link:
+
+    homemesh:invite?from=desk&at=100.101.102.103&key=…
+
+Send it to yourself, by e-mail or a messenger, say. On the other computer,
+open the link (HomeMesh handles `homemesh:` links) or paste it under **Use an
+invitation…** (`homemesh join LINK`), and click **Join**. Nobody has to confirm
+anything at home: the key in the link does. The new computer is then paired
+with the one that invited it, and the rest of the group learns about it as
+usual. A notification at home says that it joined.
+
+What it takes:
+- **The same VPN on both**, such as Tailscale with the same account
+  (*Away from home*): the invitation names this computer's VPN addresses, and
+  that is the only way the two reach each other, during pairing and afterwards.
+  Without a VPN, the window offers to set up Tailscale first.
+- **The computer at home on, with you logged in**, until the other one has
+  joined. The window may be closed: the watcher in your session waits for the
+  invited computer. Without a desktop session, `homemesh invite` waits itself.
+- **HomeMesh 0.11 or later on both.**
+
+An invitation works once and for a day; there is one at a time, and **Cancel
+the invitation** (`homemesh invite --cancel`) ends it early. Whoever has the
+link and is in the same VPN or on your home network can join your group, so
+treat the link like a key. Sharing set up by an older HomeMesh with ufw or
+firewalld opened only SSH to VPNs; the first invitation opens the pairing ports
+to them as well, after the administrator password.
 
 ## What other computers see
 
@@ -235,6 +268,9 @@ systemd: HomeMesh finds it among the processes of your session.
     homemesh pair            # pick a computer nearby and pair with a code
     homemesh pair --wait     # wait for another computer to pair with this one
     homemesh pair NAME|ADDRESS[:PORT]
+    homemesh invite          # a link for a computer elsewhere (through a VPN)
+    homemesh invite --cancel
+    homemesh join LINK       # join a group with an invitation
     homemesh remove NAME     # remove a computer from the group
     homemesh sync            # catch up with the group now
     homemesh share           # what other computers see
@@ -259,7 +295,8 @@ through polkit, or `sudo` in a terminal. It:
 - makes `sshd` accept key logins only (`/etc/ssh/sshd_config.d/10-homemesh.conf`);
 - starts it at boot, with systemd, OpenRC, runit, s6 or dinit;
 - opens the firewall (ufw or firewalld) for the local network: 22/tcp,
-  41753/udp and 41753–41762/tcp; and SSH on the VPN interfaces;
+  41753/udp and 41753–41762/tcp; and on the VPN interfaces SSH and
+  41753–41762/tcp, for invitations;
 - turns on mDNS if `name.local` does not work yet, in systemd-resolved
   (`/etc/systemd/resolved.conf.d/zz-homemesh-mdns.conf`; being last, it also
   overrides a `MulticastDNS=no` set there before) or else with Avahi.
@@ -276,6 +313,18 @@ stops once the window is closed.
 swapped, and the answering side first commits to its random number and reveals
 it only afterwards. This is the numeric comparison scheme of Bluetooth: someone
 in the middle has one chance in a million of producing matching codes.
+
+**Invitations** stand in for the person who would confirm the code at home.
+The link holds a random 128-bit key; the hellos name the invitation by an id
+derived from it, and after the usual exchange each side sends an HMAC with the
+key over everything swapped, the computer with the invitation first. So the
+key never travels, and a proof holds only for the keys that were swapped, on
+that one connection. The invited computer tries the ten pairing ports in turn
+(a second person on the computer at home has the next one). At home the
+window takes the invitation while it is open, and `homemesh watch` listens on a
+pairing port as long as an invitation waits, and only then. Both take it only
+from the local network or through a VPN (a Tailscale address that comes over
+the default route is refused: some internet providers use that range too).
 
 **Files**: each side writes
 - the other's key into `~/.ssh/authorized_keys`, valid only from private
@@ -336,7 +385,11 @@ computers [keeps breaking](docs/local-network.md); the two tell each other.
 - Keys work only from private addresses and from the peer's own VPN addresses.
   `sshd` stops accepting passwords over the network.
 - Pairing and discovery only accept the local network (and Tailscale/NetBird
-  addresses for pairing by address from a terminal).
+  addresses for pairing by address from a terminal and for invitations).
+- An invitation link is as good as a key to your group for a day, or until it
+  is used or cancelled; it works only from your VPN or home network. Opening a
+  link never pairs by itself: the window asks first, and only addresses of
+  private networks and VPNs are tried.
 - A letter of introduction brings in only the card its signer saw, signed
   whole, and only from a member this computer already trusts: whoever copies
   one off the network can pass on that card and nothing else. Letters are

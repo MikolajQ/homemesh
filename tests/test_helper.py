@@ -206,12 +206,47 @@ class HelperTest(HelperCase):
         self.tool("ufw", UFW)
         self.run_helper("enable")
         allows = [line for line in self.calls().splitlines() if line.startswith("ufw allow")]
-        self.assertEqual(len(allows), 13)
+        self.assertEqual(len(allows), 17)
         self.assertIn("ufw allow in on tailscale0 to any port 22 proto tcp comment homemesh", allows)
+        # Invitations come through VPNs to the pairing ports.
+        self.assertIn("ufw allow in on tailscale0 to any port 41753:41762 proto tcp comment homemesh", allows)
         self.assertIn("ufw allow from 192.168.0.0/16 to any port 22 proto tcp comment homemesh", allows)
+        mark = self.root / "var/lib/homemesh/firewall"
+        self.assertEqual(json.loads(mark.read_text()), {"kind": "ufw", "invites": True})
+        self.assertEqual(mark.stat().st_mode & 0o777, 0o644)  # HomeMesh reads it as the user
         self.run_helper("disable")
         deletes = [line for line in self.calls().splitlines() if line.startswith("ufw delete")]
-        self.assertEqual(len(deletes), 13)
+        self.assertEqual(len(deletes), 17)
+        self.assertFalse(mark.exists())
+
+    def test_firewalld_lets_vpns_reach_the_pairing_ports(self):
+        self.tool("firewall-cmd", """#!/bin/sh
+echo "firewall-cmd $*" >> "$LOG"
+[ "$1" = --state ] && echo running
+exit 0
+""")
+        self.run_helper("enable")
+        self.assertIn('firewall-cmd --permanent --add-rich-rule rule family="ipv4" source address="100.64.0.0/10" '
+                      'port port="41753-41762" protocol="tcp" accept', self.calls())
+        self.assertNotIn('source address="200::/7" port port="41753-41762"', self.calls())
+
+    def test_firewall_again_for_a_sharing_from_before_invitations(self):
+        self.run_helper("enable")
+        mark = self.root / "var/lib/homemesh/firewall"
+        mark.unlink()  # as HomeMesh 0.10 left it
+        self.tool("ufw", UFW)
+        code, steps = self.run_helper("firewall")
+        self.assertEqual(code, 0, steps)
+        self.assertEqual([s["step"] for s in steps], ["firewall"])
+        self.assertIn("ufw allow in on wt0 to any port 41753:41762 proto tcp comment homemesh", self.calls())
+        self.assertEqual(json.loads(mark.read_text())["kind"], "ufw")
+        saved = json.loads((self.root / "var/lib/homemesh/state.json").read_text())
+        self.assertEqual(len(saved["firewall"]["rules"]), 17)  # so that "disable" closes them all
+
+    def test_firewall_needs_sharing_on(self):
+        code, steps = self.run_helper("firewall")
+        self.assertEqual(code, 1)
+        self.assertEqual([(s["step"], s["ok"]) for s in steps], [("firewall", False)])
 
     def test_missing_include_stops_early(self):
         (self.root / "etc/ssh/sshd_config").write_text("UsePAM yes\n")

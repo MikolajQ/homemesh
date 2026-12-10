@@ -156,6 +156,23 @@ def session_bus(env):
         return None
 
 
+def notify(title, text, icon="network-workgroup", env=None):
+    """A notification on this desktop. False when nobody shows it."""
+    bus = session_bus(os.environ if env is None else env)
+    if bus is None:
+        return False
+    from gi.repository import Gio, GLib
+    hints = {"desktop-entry": GLib.Variant("s", "io.github.MikolajQ.HomeMesh")}
+    try:
+        bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                      "org.freedesktop.Notifications", "Notify",
+                      GLib.Variant("(susssasa{sv}i)", ("HomeMesh", 0, icon, title, text, [], hints, -1)),
+                      GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 3000, None)
+    except GLib.Error:
+        return False
+    return True
+
+
 # Who answers whether the screen is locked: KDE, Xfce and others under the
 # freedesktop name, GNOME under its own.
 SCREENSAVERS = (("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"),

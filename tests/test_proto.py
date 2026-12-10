@@ -66,11 +66,18 @@ class PairingTest(unittest.TestCase):
     def test_both_ends_see_the_same_code_and_each_other(self):
         mine, theirs = offer("a", "alfa"), offer("b", "beta")
         results = run_pair(mine, theirs)
-        (got_theirs, code_a), (got_mine, code_b) = results["asker"], results["answerer"]
+        (got_theirs, code_a, digest_a), (got_mine, code_b, digest_b) = results["asker"], results["answerer"]
         self.assertEqual(code_a, code_b)
+        self.assertEqual(digest_a, digest_b)
         self.assertRegex(code_a, r"^\d{3} \d{3}$")
         self.assertEqual(got_theirs, theirs)
         self.assertEqual(got_mine, mine)
+
+    def test_the_code_is_the_one_older_versions_compute(self):
+        asker = {"card": card("a", "alfa", 10), "members": []}
+        answerer = {"card": card("b", "beta", 10), "members": [card("m", "member", 5)]}
+        digest = proto._digest(asker, answerer, b"\x01" * 32, b"\x02" * 32)
+        self.assertEqual(proto._code(digest), "576 631")  # HomeMesh 0.10.0
 
     def test_codes_differ_between_attempts(self):
         codes = {run_pair(offer("a", "alfa"), offer("b", "beta"))["asker"][1] for _ in range(5)}

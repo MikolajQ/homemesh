@@ -360,5 +360,101 @@ class MarksTest(unittest.TestCase):
         self.wait_for("beta", 0)
 
 
+
+@before_release
+@unittest.skipUnless(os.path.exists(SSHD) and shutil.which("ssh"), "needs OpenSSH")
+class InvitationTest(unittest.TestCase):
+    """alfa, already in a group with gamma, invites beta, which is elsewhere:
+    it reaches alfa only at alfa's VPN address. Nobody confirms anything on alfa."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="homemesh-invite-"))
+        mark = cls.tmp / "firewall"
+        mark.write_text('{"kind": "ufw", "invites": true}\n')
+        cls.computers = []
+        try:
+            for name in ("alfa", "beta", "gamma", "delta"):
+                cls.computers.append(Computer(cls.tmp, name, HOMEMESH_FIREWALL_MARK=str(mark),
+                                              **({"HOMEMESH_TEST_VPN": "127.0.0.1"} if name == "alfa" else {})))
+        except BaseException:
+            cls.tearDownClass()
+            raise
+        cls.alfa, cls.beta, cls.gamma, cls.delta = cls.computers
+
+    @classmethod
+    def tearDownClass(cls):
+        for computer in cls.computers:
+            computer.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def invite(self, *args, display=True):
+        env = {**self.alfa.env, "WAYLAND_DISPLAY": "wayland-test"} if display else \
+            {k: v for k, v in self.alfa.env.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY")}
+        done = subprocess.run([sys.executable, "-m", "homemesh", "invite", *args], env=env,
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        links = [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("homemesh:")]
+        return links[0] if links else None
+
+    def join(self, computer, link, port):
+        computer.env["HOMEMESH_PORT"] = str(port)  # where the pairing ports start
+        return computer.run("join", link, "--yes")
+
+    def test_invite_and_join(self):
+        alfa, beta, gamma, delta = self.computers
+        GroupTest.pair(self, gamma, alfa)
+        link = self.invite()
+        self.assertTrue(link.startswith("homemesh:invite?from=alfa&at=127.0.0.1&key="), link)
+        self.assertEqual(self.invite(), link)  # shown again, not replaced
+        self.assertIn("Invitation: waits until", alfa.run("status").stdout)
+
+        port = free_port()
+        alfa.watch(port)  # waits for the invited computer; the window is closed
+        self.assertTrue(wait_port(port))
+        joined = self.join(beta, link, port)
+        self.assertEqual(joined.returncode, 0, joined.stdout + joined.stderr)
+        self.assertIn("Paired with alfa", joined.stdout)
+        self.assertNotIn("Code:", joined.stdout)
+        self.assertEqual(alfa.peers()["beta"]["via"], "direct")
+        self.assertEqual(beta.peers()["alfa"]["via"], "direct")
+        self.assertEqual(beta.peers()["gamma"]["via"], alfa.state()["id"])
+        self.assertIn(f"homemesh:{beta.state()['id']}", alfa.authorized())
+        self.assertNotIn("invite", alfa.state())
+        deadline = time.monotonic() + 20  # alfa's watcher tells the group
+        while "beta" not in gamma.peers() and time.monotonic() < deadline:
+            time.sleep(0.2)
+        self.assertIn("beta", gamma.peers())
+        self.assertNotIn("Invitation:", alfa.run("status").stdout)
+
+        again = self.join(delta, link, port)
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("no longer valid", again.stdout)
+        self.assertNotIn("delta", alfa.peers())
+
+        # Cancelled: it works no more.
+        link = self.invite()
+        self.assertIn("cancelled", alfa.run("invite", "--cancel").stdout)
+        self.assertEqual(self.join(delta, link, port).returncode, 1)
+        self.assertNotIn("delta", alfa.peers())
+
+        # Without a desktop session there is no watcher: the command waits itself.
+        alfa.watcher.terminate()
+        alfa.watcher.wait(5)
+        alfa.watcher = None
+        env = {k: v for k, v in alfa.env.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY")}
+        waiting = subprocess.Popen([sys.executable, "-m", "homemesh", "invite"], env={**env, "HOMEMESH_PORT": str(port)},
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.assertTrue(wait_port(port))
+        link = next(line.strip() for line in iter(waiting.stdout.readline, "") if line.strip().startswith("homemesh:"))
+        joined = self.join(delta, link, port)
+        self.assertEqual(joined.returncode, 0, joined.stdout + joined.stderr)
+        out, _ = waiting.communicate(timeout=60)
+        self.assertEqual(waiting.returncode, 0, out)
+        self.assertIn("delta joined the group", out)
+        self.assertIn("delta", alfa.peers())
+        self.assertIn("beta", delta.peers())
+
+
 if __name__ == "__main__":
     unittest.main()

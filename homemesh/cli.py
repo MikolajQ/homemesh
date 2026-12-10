@@ -7,8 +7,8 @@ import sys
 import threading
 import time
 
-from . import (APP_NAME, PORT, __version__, breaks, letters, message, paths, proto, render, screen, share, state,
-               sync, system, tailscale, vpn, watch)
+from . import (APP_NAME, PORT, __version__, breaks, invite, letters, message, pairing, paths, proto, render, screen,
+               share, state, sync, system, tailscale, vpn, watch)
 from .discovery import Discovery
 from .i18n import _
 from .pairing import Session
@@ -73,6 +73,10 @@ def cmd_status(args):
           else _("Away from home: not reachable. Set up Tailscale: homemesh away"))
     print(_("At login: syncs the group, connects the chosen computers and marks the ones that are off")
           if st.get("login", True) else _("At login: nothing (turn on: homemesh autostart on)"))
+    waiting = invite.current(st)
+    if waiting:
+        print(_("Invitation: waits until {until} (cancel: homemesh invite --cancel)")
+              .format(until=invite.until_text(waiting["expires"])))
     peers = st["peers"]
     if not peers:
         print(_("Paired computers: none. Pair: homemesh pair"))
@@ -299,6 +303,11 @@ def cmd_pair(args):
                 hello = proto.read_hello(chan)
             except PairingError:
                 return  # not a pairing request (a port check, a scanner): keep waiting
+            if pairing.wants_invite(hello):
+                card = pairing.answer_invite(chan, hello, address)
+                if card:
+                    print(_("✓ {name} joined the group with the invitation.").format(name=card["name"]))
+                return
             if not busy.acquire(blocking=False):
                 proto.refuse(chan, "busy")
                 return
@@ -327,6 +336,109 @@ def cmd_pair(args):
             return 1
         ok = session.ask(*target)
     if not ok:
+        return 1
+    print(_("Catching up with the rest of the group…"))
+    sync.sync_all()
+    watch.start(state.load())
+    return cmd_status(args)
+
+
+def cmd_invite(args):
+    if args.cancel:
+        with state.transaction() as st:
+            had = invite.cancel(st)
+        print(_("The invitation is cancelled.") if had else _("There is no invitation."))
+        return 0
+    if not system.ready():
+        print(_("Sharing is off on this computer. First: homemesh enable"))
+        return 1
+    with state.transaction() as st:
+        item = invite.current(st)
+    if item is None:
+        at = invite.addresses()
+        if not at:
+            print(_("This computer is in no VPN, so a computer elsewhere cannot reach it. First: homemesh away"))
+            return 1
+        if not system.firewall_ready():
+            print(_("The firewall lets VPNs reach only SSH here. Opening the pairing ports for them (asks for the "
+                    "administrator password)…"))
+            result = system.run_helper(["firewall"], terminal=True)
+            if not result.ok:
+                return print_result(result, "")
+        with state.transaction() as st:
+            item = invite.create(st, at)
+    name = hostname()
+    print(_("An invitation for a computer elsewhere. It works once, until {until}:")
+          .format(until=invite.until_text(item["expires"])))
+    print()
+    print("  " + invite.link_of(item, name))
+    print()
+    print(_("On the other computer, open the link, or run: homemesh join LINK. It needs HomeMesh 0.11 or later "
+            "and the same VPN."))
+    print(_("Whoever has the link and is in the same VPN or network can join the group: treat it like a key. "
+            "Cancel: homemesh invite --cancel"))
+    if args.wait or not has_display():
+        return wait_for_invited(item)
+    watch.start(state.load())  # it waits for the invited computer, also with this terminal closed
+    print(_("Until then, {name} has to stay on, with you logged in.").format(name=name))
+    return 0
+
+
+def wait_for_invited(item):
+    """Without a desktop session there is no watcher: wait here."""
+    joined = {}
+    done = threading.Event()
+
+    def handler(chan, address):
+        try:
+            hello = proto.read_hello(chan)
+        except PairingError:
+            return
+        if not pairing.wants_invite(hello):
+            proto.refuse(chan, "closed")
+            return
+        card = pairing.answer_invite(chan, hello, address)
+        if card:
+            joined["card"] = card
+            done.set()
+    try:
+        server = proto.PairServer(handler)
+    except OSError as error:
+        print(_("Cannot listen on the network ({error}).").format(error=error))
+        return 1
+    # The link above has to be out before the waiting starts, also into a pipe.
+    print(_("Waiting for the invited computer (port {port}). Ctrl+C stops waiting; the invitation stays valid.")
+          .format(port=server.port), flush=True)
+    try:
+        while not done.wait(1):
+            if invite.current(state.load()) is None:
+                print(_("The invitation has expired or was cancelled."))
+                return 1
+    except KeyboardInterrupt:
+        print()
+        return 130
+    finally:
+        server.close()
+    print(_("✓ {name} joined the group with the invitation.").format(name=joined["card"]["name"]))
+    print(_("Catching up with the rest of the group…"))
+    sync.sync_all()
+    return 0
+
+
+def cmd_join(args):
+    try:
+        invitation = invite.parse(args.link)
+    except ValueError:
+        print(_("This is not a whole HomeMesh invitation. Copy all of the link."))
+        return 1
+    if not system.ready():
+        print(_("Sharing is off on this computer. First: homemesh enable"))
+        return 1
+    print(_("Paired computers have full access to each other's home folders. Pair only your own computers."))
+    if not args.yes and not ask_yes(_("Join the group of {name}? [y/N] ").format(name=invitation.name)):
+        return 1
+    print(_("Connecting to {name}…").format(name=invitation.name))
+    if not Session(TerminalUI()).join(invitation):
         return 1
     print(_("Catching up with the rest of the group…"))
     sync.sync_all()
@@ -551,7 +663,7 @@ def cmd_autostart(args):
             render.apply(st)
         on = st.get("login", True)
     if args.state:
-        watch.start(st) if on else watch.stop()
+        watch.follow(st)  # without "At login", it stays for an invitation only
     print(_("At login: syncs the group, connects the chosen computers and marks the ones that are off")
           if on else _("At login: nothing"))
     return 0
@@ -579,6 +691,16 @@ def build_parser():
     pair.add_argument("target", nargs="?", help=_("the other computer's name or address[:port]"))
     pair.add_argument("--wait", action="store_true", help=_("wait for the other computer to start"))
     pair.set_defaults(func=cmd_pair)
+    invitation = sub.add_parser("invite", help=_("invite a computer that is somewhere else: a link for it, "
+                                                 "through a VPN both are in"))
+    invitation.add_argument("--cancel", action="store_true", help=_("cancel the invitation"))
+    invitation.add_argument("--wait", action="store_true",
+                            help=_("wait here for the invited computer (without a desktop session it always does)"))
+    invitation.set_defaults(func=cmd_invite)
+    join = sub.add_parser("join", help=_("join a group with an invitation from another computer"))
+    join.add_argument("link", help=_("the link from the invitation"))
+    join.add_argument("--yes", action="store_true", help=_("do not ask first"))
+    join.set_defaults(func=cmd_join)
     remove = sub.add_parser("remove", help=_("remove a computer from the group"))
     remove.add_argument("name")
     remove.set_defaults(func=cmd_remove)
@@ -629,10 +751,13 @@ def build_parser():
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    window_args = not argv or (argv[0].startswith("--") and argv[0] not in ("--help", "--version"))
+    window_args = not argv or (argv[0].startswith("--") and argv[0] not in ("--help", "--version")) \
+        or invite.is_link(argv[0])  # a link opened in the browser or the mail program
     if window_args and has_display():
         from .gui import run
         return run(argv)
+    if argv and invite.is_link(argv[0]):
+        argv = ["join", *argv]
     if argv[:1] == ["notice"]:  # the message window, started by message-serve
         from .notice import run as notice
         return notice(argv[1:])
