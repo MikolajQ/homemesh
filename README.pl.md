@@ -25,7 +25,7 @@ SSH/SFTP, które ma każdy Linux.
 | **Przedstawianie** | Nowy komputer wystarczy połączyć z dowolnym członkiem grupy, a pozna wszystkich; ci, których nie spotkał, dowiedzą się o nim przy najbliższym kontakcie. Członkowie, którzy nigdy nie są włączeni razem z tym, kto go połączył (choćby dwa systemy na zmianę na jednym laptopie), dostają zamiast tego jego podpisany list polecający. Usunięcie komputera rozchodzi się tak samo. |
 | **Twój menedżer plików** | Połączone komputery są zakładkami w menedżerach GTK (GVfs) i w Dolphinie (KIO). Kliknięcie montuje; opcjonalnie montują się po zalogowaniu. Wyłączony komputer ma dopisek: *(off) laptop*. |
 | **Wybierasz, co udostępniasz** | Cały katalog domowy albo tylko wybrane foldery, każdy do odczytu i zapisu albo tylko do odczytu. Wybrane foldery idą z piaskownicy: reszty katalogu domowego, kluczy i systemu po prostu tam nie ma. |
-| **Terminal na drugim komputerze** | Przycisk terminala obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN, w oknie zabarwionym kolorem tamtego komputera. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
+| **Terminal na drugim komputerze** | Przycisk terminala obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN, w oknie zabarwionym kolorem tamtego komputera i z tytułem *[Zdalny: nazwa]*. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
 | **Komunikat na cały ekran** | *Wyślij komunikat…* w menu ⋮ komputera pokazuje twój tekst dużymi literami na całym jego ekranie, na ciemnym tle, tak długo, jak wybierzesz, albo aż ktoś kliknie. Pod spodem, jeśli chcesz, *od laptop*. |
 | **Własne nazwy** | *Zmień nazwę…* w menu ⋮ komputera nadaje mu dowolną nazwę, na przykład *Laptop Ani*: w oknie i w panelu bocznym menedżera plików, tylko na tym komputerze. |
 | **Każdy komputer z osobnymi uprawnieniami** | *Uprawnienia…* w tym samym menu pozwalają jednemu komputerowi mniej niż pozostałym: bez plików, bez terminala, bez tego ekranu, bez komunikatów od niego, każde włączane osobno. Ten komputer chowa to, czego mu nie wolno. |
@@ -231,14 +231,18 @@ pozwala na polecenia.
 
 Żeby nie wziąć go za okno tego komputera, terminal dostaje kolor tamtego:
 tło zabarwia się jego własnym odcieniem (jednym z dwunastu, wynikającym z
-jego identyfikatora), w jasnym terminalu jasnym, w ciemnym ciemnym, a tytuł
-okna podaje nazwę komputera, dopóki tamtejsza powłoka nie ustawi własnego.
-Gdy tło terminala ma już własny, bliski odcień, używany jest przeciwny na
-kole barw. Po zakończeniu połączenia kolory wracają. Działa to przez
-sekwencje sterujące z xterm (OSC 11), więc w każdym środowisku, na X11 i
-Waylandzie, bez profili terminala; sprawdzone w Alacritty, foot, kitty,
-Konsole, QTerminal, LXTerminal i xterm, a terminale oparte na VTE (Konsola
-GNOME, Ptyxis, xfce4-terminal…) odczytują je tak samo jak LXTerminal.
+jego identyfikatora), w jasnym terminalu jasnym, w ciemnym ciemnym. Gdy tło
+terminala ma już własny, bliski odcień, używany jest przeciwny na kole
+barw. Tytuł okna zaczyna się od *[Zdalny: nazwa]*, także gdy tamtejsza
+powłoka ustawia własne tytuły, więc mówi o tym też pasek tytułu i pasek
+zadań: ssh działa w pseudoterminalu HomeMesh, który dopisuje to na początku
+każdego tytułu w drodze do okna i przywraca kolory po `reset`. Po
+zakończeniu połączenia kolory wracają. Działa to przez sekwencje sterujące
+z xterm (OSC 11 dla tła, OSC 0 i 2 dla tytułu), więc w każdym środowisku,
+na X11 i Waylandzie, bez profili terminala; sprawdzone w Alacritty, foot,
+kitty, Konsole, QTerminal, LXTerminal i xterm, a terminale oparte na VTE
+(Konsola GNOME, Ptyxis, xfce4-terminal…) odczytują je tak samo jak
+LXTerminal.
 
 ## Każdy komputer osobno
 
@@ -472,9 +476,9 @@ xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 są napisane, ale
 jeszcze nie sprawdzone na tych pulpitach. Zaproszenia są sprawdzone na
 prywatnych instancjach sshd i w oknie, jeszcze nie między dwoma prawdziwymi
 komputerami w różnych miejscach; tak samo własne nazwy i uprawnienia dla
-każdego komputera osobno. Kolor zdalnego terminala sprawdzony w Alacritty,
-foot, kitty, Konsole, QTerminal, LXTerminal i xterm, jeszcze nie w Konsoli
-GNOME ani w Ptyxis. Zgłoszenia mile widziane.
+każdego komputera osobno. Kolor i tytuł zdalnego terminala sprawdzone w
+Alacritty, foot, kitty, Konsole, QTerminal, LXTerminal i xterm, jeszcze nie
+w Konsoli GNOME ani w Ptyxis. Zgłoszenia mile widziane.
 
 ## Odinstalowanie
 
@@ -483,7 +487,7 @@ GNOME ani w Ptyxis. Zgłoszenia mile widziane.
 
 ## Dla programistów
 
-    make test                            # 276 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 282 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 

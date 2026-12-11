@@ -14,24 +14,34 @@ So that it does not pass for a window on this computer, the window takes
 the other computer's color: its background is tinted with that computer's
 own hue, which comes from its id and so is the same on every computer of
 the group (but for a terminal whose own background is near that hue: it
-gets the hue across the circle), and its title names it. This goes
-through escape sequences from xterm (OSC 11 for the background), which
-terminals built on VTE, Konsole, QTerminal, foot, kitty, Alacritty,
-WezTerm and Ghostty understand as well: no terminal profiles to make, and
-it works on any desktop, X11 or Wayland. The terminal is asked for its own background first, so a light
-one stays light and a dark one dark and the text keeps its color.
+gets the hue across the circle). This goes through escape sequences from
+xterm (OSC 11 for the background), which terminals built on VTE, Konsole,
+QTerminal, foot, kitty, Alacritty, WezTerm and Ghostty understand as well:
+no terminal profiles to make, and it works on any desktop, X11 or Wayland.
+The terminal is asked for its own background first, so a light one stays
+light and a dark one dark and the text keeps its color.
+
+The title says it too, “[Remote: name] …”, and keeps saying it: the shell
+over there sets titles of its own, so ssh runs in a pseudo-terminal of
+HomeMesh's and every title on its way to the window gets that in front.
+The window manager draws the title, so it shows in the title bar and the
+task bar whatever the desktop.
 """
 
 import colorsys
+import fcntl
 import hashlib
 import json
 import os
+import pty
 import re
 import select
 import shlex
 import shutil
+import signal
 import termios
 import time
+import tty as ttymode
 from pathlib import Path
 
 from . import paths, share, state
@@ -61,6 +71,13 @@ STYLES = {
     "alacritty": ("args", ["-e"]),
     "x-terminal-emulator": ("args", ["-e"]),
     "xterm": ("args", ["-e"]),
+}
+
+# Options for terminals that otherwise put a title of their own on the
+# window: Konsole shows the program's name unless told to use the title set
+# inside it (%w), which carries [Remote: …].
+TITLE_OPTIONS = {
+    "konsole": ["-p", "LocalTabTitleFormat=%w"],
 }
 
 BY_DESKTOP = {
@@ -123,8 +140,9 @@ def find():
 
 def wrap(terminal, command):
     """The terminal command line running `command`."""
-    style, options = STYLES.get(os.path.basename(terminal[0]), ("args", ["-e"]))
-    extra = [o for o in options if o not in terminal[1:]]
+    name = os.path.basename(terminal[0])
+    style, options = STYLES.get(name, ("args", ["-e"]))
+    extra = TITLE_OPTIONS.get(name, []) + [o for o in options if o not in terminal[1:]]
     if style == "string":
         return terminal + extra + [shlex.join(command)]
     return terminal + extra + command
@@ -138,21 +156,19 @@ def offered(peer):
     return peer.get("shell") is not False and state.lets_us(peer, "shell")
 
 
-def ssh_command(alias, restore=""):
+def ssh_command(alias):
     """ssh to a peer; on failure, wait for Enter so the message can be read.
 
     Failure: ssh's own (255), HomeMesh refusing the command (126), or any
     error within the first seconds, which is how a version before 0.8 says
-    no. A long session that ends with an error closes as usual. `restore`
-    is written when ssh ends: the escape sequences that give the window its
-    colors back.
+    no. A long session that ends with an error closes as usual.
     """
-    script = ('start=$(date +%s); ssh -F "$1" "$2"; status=$?; printf "%s" "$4"; '
+    script = ('start=$(date +%s); ssh -F "$1" "$2"; status=$?; '
               f'if [ $status -eq 255 ] || [ $status -eq {share.REFUSED} ] || '
               '{ [ $status -ne 0 ] && [ $(($(date +%s) - start)) -lt 5 ]; }; then '
               'printf "\\n%s " "$3"; read -r _; fi; exit $status')
     return ["sh", "-c", script, "homemesh", str(paths.ssh_config()), alias,
-            _("Press Enter to close this window."), restore]
+            _("Press Enter to close this window.")]
 
 
 def command_line(alias, pid):
@@ -259,33 +275,219 @@ def shown_name(pid):
         return None
 
 
+def title_prefix(name):
+    """What every title of the window starts with: “[Remote: name] ”."""
+    # Translators: at the start of the title of a terminal window logged in to
+    # another computer, in square brackets: [Remote: Anna's laptop] ~ — fish
+    text = _("Remote: {name}").format(name=name)
+    return "[" + "".join(c for c in text if c.isprintable()) + "] "
+
+
 def colors(degrees, name, background):
-    """What to write before ssh and after it: (start, restore)."""
+    """What to write: (start, again, restore). `start` before ssh: the title
+    and the colors; `again` the colors once more, after the other side
+    resets the terminal; `restore` when it is over."""
     back, fore = tint(degrees, background)
-    title = "".join(c for c in f"HomeMesh: {name}" if c.isprintable())
-    start = osc(2, title) + osc(11, back) + (osc(10, fore) if fore else "")
+    again = osc(11, back) + (osc(10, fore) if fore else "")
+    start = osc(2, title_prefix(name) + "HomeMesh") + again
     # Back to the colors of the terminal's settings (110, 111); where those
     # are unknown, at least to the background it had.
     restore = (osc(11, hex_color(background)) if background is not None else "") + osc(111)
-    return start, restore + (osc(110) if fore else "")
+    return start, again, restore + (osc(110) if fore else "")
+
+
+# In the other computer's output: the start of an escape sequence that
+# Titles may change (a title or a reset), or an ESC that ends a read.
+WATCHED = re.compile(rb"\033(?:[\]c]|\Z)")
+TITLE = re.compile(rb"\033\](0|2);")
+# Not yet a whole title or reset, but it may become one with the next read.
+UNFINISHED = (b"\033", b"\033]", b"\033]0", b"\033]2")
+
+
+class Titles:
+    """The other computer's output on its way to the window: each window
+    title it sets (OSC 0 and 2) gets `prefix` in front, and an OSC 0 (title
+    and icon name, which fish and bash send) goes once more as OSC 2 (the
+    title alone), which is the one Konsole takes. After a full reset of the
+    terminal (RIS, which `reset` sends) `again` puts the colors back. A
+    sequence split between two reads waits for the rest; one longer than
+    LONGEST goes through as it is."""
+
+    LONGEST = 4096
+
+    def __init__(self, prefix, again=b""):
+        self.prefix, self.again, self.held = prefix, again, b""
+
+    def feed(self, data):
+        data, self.held = self.held + data, b""
+        out, pos = [], 0
+        while True:
+            found = WATCHED.search(data, pos)
+            if not found:
+                out.append(data[pos:])
+                break
+            i = found.start()
+            out.append(data[pos:i])
+            if data[i:i + 2] == b"\033c":
+                out.append(b"\033c" + self.again)
+                pos = i + 2
+                continue
+            title = TITLE.match(data, i)
+            if not title:
+                if data[i:] in UNFINISHED:
+                    self.held = data[i:]
+                    break
+                out.append(b"\033")
+                pos = i + 1
+                continue
+            end = title.end()
+            while end < len(data) and data[end] not in (0x07, 0x1b):
+                end += 1
+            if end + (data[end:end + 1] == b"\033") >= len(data):  # no end yet
+                if len(data) - i > self.LONGEST:
+                    out.append(data[i:])
+                else:
+                    self.held = data[i:]
+                break
+            if data[end] == 0x07:
+                finish = b"\007"
+            elif data[end + 1:end + 2] == b"\\":
+                finish = b"\033\\"
+            else:  # broken off by another sequence: leave it as it is
+                out.append(data[i:end])
+                pos = end
+                continue
+            text = data[title.end():end]
+            if not text.startswith(self.prefix):
+                text = self.prefix + text
+            out.append(b"\033]" + title[1] + b";" + text + finish)
+            if title[1] == b"0":
+                out.append(b"\033]2;" + text + finish)
+            pos = end + len(finish)
+        return b"".join(out)
+
+    def flush(self):
+        held, self.held = self.held, b""
+        return held
+
+
+def _write_all(fd, data):
+    while data:
+        data = data[os.write(fd, data):]
+
+
+def relay(command, window, titles):
+    """Run `command` in a pseudo-terminal of its own and pass everything
+    between it and the terminal `window`, its output through `titles`.
+    The window's size and settings go with it. Returns the exit status.
+    Raises OSError, termios.error or ValueError only before `command`
+    starts."""
+    saved = termios.tcgetattr(window)
+    try:
+        size = fcntl.ioctl(window, termios.TIOCGWINSZ, b"\0" * 8)
+    except OSError:
+        size = None
+    # Signals wake select through a pipe: the child's end, a new window size.
+    wake, woken = os.pipe()
+    os.set_blocking(woken, False)
+    old_wakeup = signal.set_wakeup_fd(woken)
+    old_chld = signal.signal(signal.SIGCHLD, lambda *_args: None)
+    child, master = pty.fork()
+    if child == 0:  # the pseudo-terminal is this one's terminal now
+        try:
+            termios.tcsetattr(0, termios.TCSANOW, saved)
+            if size:
+                fcntl.ioctl(0, termios.TIOCSWINSZ, size)
+            os.execvp(command[0], command)
+        finally:
+            os._exit(127)
+
+    def resize(*_args):
+        try:
+            fcntl.ioctl(master, termios.TIOCSWINSZ, fcntl.ioctl(window, termios.TIOCGWINSZ, b"\0" * 8))
+        except OSError:
+            pass
+
+    old_winch = signal.signal(signal.SIGWINCH, resize)
+    os.set_blocking(master, False)
+    status, pending = None, b""
+    try:
+        ttymode.setraw(window)
+        while status is None:
+            readers = [master, wake] + ([window] if len(pending) < 1 << 16 else [])
+            ready, writable, _ = select.select(readers, [master] if pending else [], [])
+            if writable:
+                try:
+                    pending = pending[os.write(master, pending):]
+                except BlockingIOError:
+                    pass
+            if master in ready and not _pass_on(master, window, titles):
+                break
+            if window in ready:
+                typed = os.read(window, 1 << 16)
+                if not typed:
+                    break
+                pending += typed
+            if wake in ready:
+                os.read(wake, 256)
+                done, code = os.waitpid(child, os.WNOHANG)
+                if done:
+                    status = code
+                    while _pass_on(master, window, titles, drain=True):
+                        pass
+        _write_all(window, titles.flush())
+    except (OSError, termios.error):  # the window is gone; the child goes with it
+        pass
+    finally:
+        try:
+            termios.tcsetattr(window, termios.TCSADRAIN, saved)
+        except termios.error:
+            pass
+        signal.signal(signal.SIGWINCH, old_winch)
+        signal.signal(signal.SIGCHLD, old_chld)
+        signal.set_wakeup_fd(old_wakeup)
+        for fd in (wake, woken, master):
+            os.close(fd)
+    if status is None:
+        status = os.waitpid(child, 0)[1]
+    code = os.waitstatus_to_exitcode(status)
+    return code if code >= 0 else 128 - code
+
+
+def _pass_on(master, window, titles, drain=False):
+    """One read of the child's output, to the window. False when there is
+    nothing more: the child's side is closed (EIO), or, with `drain`, no
+    more is waiting."""
+    try:
+        data = os.read(master, 1 << 16)
+    except BlockingIOError:
+        return not drain
+    except OSError:
+        return False
+    if not data:
+        return False
+    _write_all(window, titles.feed(data))
+    return True
 
 
 def window(alias, pid):
     """What runs in the terminal window (homemesh terminal-window ALIAS ID):
-    the colors of that computer, then ssh_command in place of this process."""
-    restore = ""
+    the title and colors of that computer, and ssh_command in between."""
+    command = ssh_command(alias)
     try:
         fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
     except OSError:
-        fd = None
-    if fd is not None:
-        try:
-            start, restore = colors(hue(pid), shown_name(pid) or alias.removesuffix(".local"),
-                                    ask_background(fd))
-            os.write(fd, start.encode())
-        except OSError:
-            pass
-        finally:
-            os.close(fd)
-    command = ssh_command(alias, restore)
-    os.execvp(command[0], command)
+        os.execvp(command[0], command)
+    name = shown_name(pid) or alias.removesuffix(".local")
+    start, again, restore = colors(hue(pid), name, ask_background(fd))
+    try:
+        os.write(fd, start.encode())
+        status = relay(command, fd, Titles(title_prefix(name).encode(), again.encode()))
+    except (OSError, termios.error, ValueError):
+        os.execvp(command[0], command)  # no pseudo-terminal: ssh as it is, colored
+    try:
+        os.write(fd, restore.encode())
+        os.close(fd)
+    except OSError:
+        pass
+    return status

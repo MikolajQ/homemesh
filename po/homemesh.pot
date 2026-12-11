@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: homemesh\n"
 "Report-Msgid-Bugs-To: https://github.com/MikolajQ/homemesh/issues\n"
-"POT-Creation-Date: 2026-12-10 21:20+0100\n"
+"POT-Creation-Date: 2026-12-11 10:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2479,8 +2479,15 @@ msgstr ""
 msgid "the tailscaled service"
 msgstr ""
 
-#: homemesh/terminal.py:135
+#: homemesh/terminal.py:163
 msgid "Press Enter to close this window."
+msgstr ""
+
+#. Translators: at the start of the title of a terminal window logged in to
+#. another computer, in square brackets: [Remote: Anna's laptop] ~ — fish
+#: homemesh/terminal.py:274
+#, python-brace-format
+msgid "Remote: {name}"
 msgstr ""
 
 #: homemesh/watch.py:656

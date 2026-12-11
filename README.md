@@ -25,7 +25,7 @@ Linux computer already has.
 | **Introductions** | Pair a new computer with any member of the group and it gets to know all of them; members it never met learn about it the next time they talk. Members that are never on together with the one that paired it, such as two systems that take turns on one laptop, take its signed letter of introduction instead. Removing a computer spreads the same way. |
 | **Your file manager** | Paired computers appear as bookmarks in GTK file managers (GVfs) and in Dolphin (KIO). A click mounts; optionally they mount at login. A computer that is off is marked: *(off) laptop*. |
 | **Choose what to share** | The whole home folder, or only chosen folders, each read-write or read-only. Chosen folders are served from a sandbox: the rest of your home, your keys and the system are simply not there. |
-| **A terminal on the other computer** | The terminal button next to *Open* logs in to that computer in your own terminal program, at home or through the VPN, in a window tinted with that computer's own color. On by default with the whole home folder, under a red warning with *Turn off* right in the window. |
+| **A terminal on the other computer** | The terminal button next to *Open* logs in to that computer in your own terminal program, at home or through the VPN, in a window tinted with that computer's own color and titled *[Remote: name]*. On by default with the whole home folder, under a red warning with *Turn off* right in the window. |
 | **A message across the screen** | *Send a message…* in a computer's ⋮ menu shows your text in large letters across its whole screen, dark and plain, for as long as you choose or until someone clicks. *From laptop* underneath if you like. |
 | **Names of your own** | *Rename…* in a computer's ⋮ menu gives it any name, such as *Anna's laptop*: in the window and in the file manager's sidebar, on this computer only. |
 | **Each computer its own rights** | *Permissions…* in the same menu lets one computer do less than the others: no files, no terminal, not this screen, no messages from it, each on or off by itself. That computer hides what it may not do. |
@@ -229,11 +229,15 @@ such setting and allows commands with the whole home folder shared.
 So that it is not taken for a window on this computer, the terminal takes
 the other computer's color: the background is tinted with that computer's
 own hue (one of twelve, from its id), light in a light terminal and dark in
-a dark one, and the title names the computer until the shell there sets its
-own. When the terminal's background already has a hue of its own close to
-that one, the hue across the color wheel is used instead. The colors come
-back when the connection ends. It works through escape sequences from xterm
-(OSC 11), so on any desktop, X11 or Wayland, without terminal profiles;
+a dark one. When the terminal's background already has a hue of its own
+close to that one, the hue across the color wheel is used instead. The
+window's title starts with *[Remote: name]*, also when the shell over there
+sets titles of its own, so the title bar and the task bar say it too: ssh
+runs in a pseudo-terminal of HomeMesh's, which puts that in front of every
+title on its way to the window and brings the colors back after `reset`.
+The colors come back when the connection ends. It works through escape
+sequences from xterm (OSC 11 for the background, OSC 0 and 2 for the
+title), so on any desktop, X11 or Wayland, without terminal profiles;
 tested with Alacritty, foot, kitty, Konsole, QTerminal, LXTerminal and
 xterm, and the terminals built on VTE (GNOME Console, Ptyxis,
 xfce4-terminal…) read them as LXTerminal does.
@@ -467,9 +471,9 @@ ScreenCast portal of xdg-desktop-portal-wlr; GNOME's portal, KDE's spectacle
 and X11 are written but not yet tested on those desktops. Invitations are
 tested with private sshd instances and in the window, not yet between two
 real computers in different places; so are names of your own and permissions
-for one computer at a time. The remote terminal's color has been tried with
-Alacritty, foot, kitty, Konsole, QTerminal, LXTerminal and xterm, not yet with
-GNOME Console or Ptyxis. Reports are welcome.
+for one computer at a time. The remote terminal's color and title have been
+tried with Alacritty, foot, kitty, Konsole, QTerminal, LXTerminal and xterm,
+not yet with GNOME Console or Ptyxis. Reports are welcome.
 
 ## Uninstall
 
@@ -478,7 +482,7 @@ GNOME Console or Ptyxis. Reports are welcome.
 
 ## Development
 
-    make test                            # 276 tests, before a release; the integration tests run private sshd instances
+    make test                            # 282 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 

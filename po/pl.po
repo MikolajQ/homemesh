@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: homemesh\n"
 "Report-Msgid-Bugs-To: https://github.com/MikolajQ/homemesh/issues\n"
-"POT-Creation-Date: 2026-12-10 21:20+0100\n"
+"POT-Creation-Date: 2026-12-11 10:34+0100\n"
 "PO-Revision-Date: 2026-11-24 16:00+0100\n"
 "Last-Translator: MikolajQ\n"
 "Language-Team: Polish\n"
@@ -763,7 +763,8 @@ msgstr "Nazwa może mieć najwyżej {most} znaków, w jednym wierszu."
 #: homemesh/cli.py:681
 #, python-brace-format
 msgid "{name} is called “{label}” here: in HomeMesh and in the file manager."
-msgstr "Komputer {name} nazywa się tutaj „{label}”: w HomeMesh i w menedżerze plików."
+msgstr ""
+"Komputer {name} nazywa się tutaj „{label}”: w HomeMesh i w menedżerze plików."
 
 #: homemesh/cli.py:683 homemesh/gui.py:2218
 #, python-brace-format
@@ -971,7 +972,9 @@ msgstr "plik (JPEG); domyślnie NAZWA-DATA.jpg w bieżącym katalogu"
 msgid ""
 "give a paired computer a name of your own, here only (also in the file "
 "manager)"
-msgstr "nadaj połączonemu komputerowi własną nazwę, tylko tutaj (także w menedżerze plików)"
+msgstr ""
+"nadaj połączonemu komputerowi własną nazwę, tylko tutaj (także w menedżerze "
+"plików)"
 
 #: homemesh/cli.py:830
 msgid "the new name; any text"
@@ -985,7 +988,9 @@ msgstr "przywróć własną nazwę komputera"
 msgid ""
 "what a paired computer may do here: files, terminal, screen, messages, each "
 "on or off"
-msgstr "co połączony komputer może tutaj: pliki, terminal, ekran, komunikaty, każde osobno włączane i wyłączane"
+msgstr ""
+"co połączony komputer może tutaj: pliki, terminal, ekran, komunikaty, każde "
+"osobno włączane i wyłączane"
 
 #: homemesh/cli.py:839
 msgid ""
@@ -1071,7 +1076,10 @@ msgid ""
 "Any name, such as “Anna's laptop”. It is shown in this window and in the "
 "file manager's sidebar, only on this computer. Empty: back to its own name, "
 "{name}."
-msgstr "Dowolna nazwa, np. „Laptop Ani”. Widać ją w tym oknie i w panelu bocznym menedżera plików, tylko na tym komputerze. Puste pole: z powrotem jego własna nazwa, {name}."
+msgstr ""
+"Dowolna nazwa, np. „Laptop Ani”. Widać ją w tym oknie i w panelu bocznym "
+"menedżera plików, tylko na tym komputerze. Puste pole: z powrotem jego "
+"własna nazwa, {name}."
 
 #: homemesh/gui.py:312 homemesh/gui.py:351 homemesh/gui.py:797
 msgid "Save"
@@ -1102,7 +1110,9 @@ msgstr "Wyświetlać komunikaty na tym ekranie"
 msgid ""
 "It can then do anything here, as you, and get round the other settings on "
 "this list."
-msgstr "Może wtedy zrobić tutaj wszystko, jako Ty, i obejść pozostałe ustawienia z tej listy."
+msgstr ""
+"Może wtedy zrobić tutaj wszystko, jako Ty, i obejść pozostałe ustawienia z "
+"tej listy."
 
 #: homemesh/gui.py:334
 msgid "A notification here says who is looking."
@@ -1114,14 +1124,18 @@ msgstr "Komunikaty dużymi literami na cały ekran."
 
 #: homemesh/gui.py:336
 msgid "Off for every computer: change it under “What other computers see”."
-msgstr "Wyłączone dla wszystkich komputerów: zmienisz to w „Co widzą inne komputery”."
+msgstr ""
+"Wyłączone dla wszystkich komputerów: zmienisz to w „Co widzą inne komputery”."
 
 #: homemesh/gui.py:339
 msgid ""
 "Just for this computer, within what “What other computers see” allows all of "
 "them. It learns of it the next time the two sync, and hides what it may not "
 "do."
-msgstr "Tylko dla tego komputera, w granicach tego, na co „Co widzą inne komputery” pozwala wszystkim. Dowie się o tym przy najbliższym uzgadnianiu i schowa to, czego mu nie wolno."
+msgstr ""
+"Tylko dla tego komputera, w granicach tego, na co „Co widzą inne komputery” "
+"pozwala wszystkim. Dowie się o tym przy najbliższym uzgadnianiu i schowa to, "
+"czego mu nie wolno."
 
 #: homemesh/gui.py:376 homemesh/gui.py:1424
 msgid "Away from home"
@@ -2724,9 +2738,16 @@ msgstr "jego ustawienia w /var/lib/tailscale"
 msgid "the tailscaled service"
 msgstr "usługa tailscaled"
 
-#: homemesh/terminal.py:135
+#: homemesh/terminal.py:163
 msgid "Press Enter to close this window."
 msgstr "Naciśnij Enter, żeby zamknąć to okno."
+
+#. Translators: at the start of the title of a terminal window logged in to
+#. another computer, in square brackets: [Remote: Anna's laptop] ~ — fish
+#: homemesh/terminal.py:274
+#, python-brace-format
+msgid "Remote: {name}"
+msgstr "Zdalny: {name}"
 
 #: homemesh/watch.py:656
 #, python-brace-format
