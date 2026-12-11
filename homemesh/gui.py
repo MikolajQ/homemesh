@@ -2106,7 +2106,7 @@ class MainWindow(Gtk.ApplicationWindow):
         peer = self.st["peers"].get(pid)
         if not peer:
             return
-        command = terminal.command_line(render.aliases(self.st)[pid])
+        command = terminal.command_line(render.aliases(self.st)[pid], pid)
         if command is None:
             self.toast(_("No terminal program found. Install one, for example Konsole or GNOME Console."))
             return

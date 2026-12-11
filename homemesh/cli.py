@@ -8,7 +8,7 @@ import threading
 import time
 
 from . import (APP_NAME, PORT, __version__, breaks, invite, letters, message, pairing, paths, proto, render, screen,
-               share, state, sync, system, tailscale, vpn, watch)
+               share, state, sync, system, tailscale, terminal, vpn, watch)
 from .discovery import Discovery
 from .i18n import _
 from .pairing import Session
@@ -850,6 +850,10 @@ def build_parser():
     gate = sub.add_parser("gate")  # authorized_keys runs it, with the id of whose key it is
     gate.add_argument("peer", nargs="?")
     gate.set_defaults(func=lambda a: share.gate(a.peer))
+    shell = sub.add_parser("terminal-window")  # runs in the window the Terminal button opens
+    shell.add_argument("alias")
+    shell.add_argument("peer")
+    shell.set_defaults(func=lambda a: terminal.window(a.alias, a.peer))
     return parser
 
 

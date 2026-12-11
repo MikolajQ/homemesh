@@ -25,7 +25,7 @@ SSH/SFTP, które ma każdy Linux.
 | **Przedstawianie** | Nowy komputer wystarczy połączyć z dowolnym członkiem grupy, a pozna wszystkich; ci, których nie spotkał, dowiedzą się o nim przy najbliższym kontakcie. Członkowie, którzy nigdy nie są włączeni razem z tym, kto go połączył (choćby dwa systemy na zmianę na jednym laptopie), dostają zamiast tego jego podpisany list polecający. Usunięcie komputera rozchodzi się tak samo. |
 | **Twój menedżer plików** | Połączone komputery są zakładkami w menedżerach GTK (GVfs) i w Dolphinie (KIO). Kliknięcie montuje; opcjonalnie montują się po zalogowaniu. Wyłączony komputer ma dopisek: *(off) laptop*. |
 | **Wybierasz, co udostępniasz** | Cały katalog domowy albo tylko wybrane foldery, każdy do odczytu i zapisu albo tylko do odczytu. Wybrane foldery idą z piaskownicy: reszty katalogu domowego, kluczy i systemu po prostu tam nie ma. |
-| **Terminal na drugim komputerze** | Przycisk terminala obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
+| **Terminal na drugim komputerze** | Przycisk terminala obok *Otwórz* loguje do tamtego komputera w twoim programie terminala, w domu albo przez VPN, w oknie zabarwionym kolorem tamtego komputera. Domyślnie włączony przy całym katalogu domowym, pod czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie. |
 | **Komunikat na cały ekran** | *Wyślij komunikat…* w menu ⋮ komputera pokazuje twój tekst dużymi literami na całym jego ekranie, na ciemnym tle, tak długo, jak wybierzesz, albo aż ktoś kliknie. Pod spodem, jeśli chcesz, *od laptop*. |
 | **Własne nazwy** | *Zmień nazwę…* w menu ⋮ komputera nadaje mu dowolną nazwę, na przykład *Laptop Ani*: w oknie i w panelu bocznym menedżera plików, tylko na tym komputerze. |
 | **Każdy komputer z osobnymi uprawnieniami** | *Uprawnienia…* w tym samym menu pozwalają jednemu komputerowi mniej niż pozostałym: bez plików, bez terminala, bez tego ekranu, bez komunikatów od niego, każde włączane osobno. Ten komputer chowa to, czego mu nie wolno. |
@@ -228,6 +228,17 @@ jednym z popularnych (Ptyxis, Konsola GNOME, Konsole, xfce4-terminal, kitty,
 foot, Alacritty, xterm…). Znika przy komputerach z wyłączonym terminalem;
 HomeMesh sprzed 0.8 nie ma tego ustawienia i przy całym katalogu domowym
 pozwala na polecenia.
+
+Żeby nie wziąć go za okno tego komputera, terminal dostaje kolor tamtego:
+tło zabarwia się jego własnym odcieniem (jednym z dwunastu, wynikającym z
+jego identyfikatora), w jasnym terminalu jasnym, w ciemnym ciemnym, a tytuł
+okna podaje nazwę komputera, dopóki tamtejsza powłoka nie ustawi własnego.
+Gdy tło terminala ma już własny, bliski odcień, używany jest przeciwny na
+kole barw. Po zakończeniu połączenia kolory wracają. Działa to przez
+sekwencje sterujące z xterm (OSC 11), więc w każdym środowisku, na X11 i
+Waylandzie, bez profili terminala; sprawdzone w Alacritty, foot, kitty,
+Konsole, QTerminal, LXTerminal i xterm, a terminale oparte na VTE (Konsola
+GNOME, Ptyxis, xfce4-terminal…) odczytują je tak samo jak LXTerminal.
 
 ## Każdy komputer osobno
 
