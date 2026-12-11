@@ -472,7 +472,9 @@ xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 są napisane, ale
 jeszcze nie sprawdzone na tych pulpitach. Zaproszenia są sprawdzone na
 prywatnych instancjach sshd i w oknie, jeszcze nie między dwoma prawdziwymi
 komputerami w różnych miejscach; tak samo własne nazwy i uprawnienia dla
-każdego komputera osobno. Zgłoszenia mile widziane.
+każdego komputera osobno. Kolor zdalnego terminala sprawdzony w Alacritty,
+foot, kitty, Konsole, QTerminal, LXTerminal i xterm, jeszcze nie w Konsoli
+GNOME ani w Ptyxis. Zgłoszenia mile widziane.
 
 ## Odinstalowanie
 
@@ -481,7 +483,7 @@ każdego komputera osobno. Zgłoszenia mile widziane.
 
 ## Dla programistów
 
-    make test                            # 254 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 276 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 

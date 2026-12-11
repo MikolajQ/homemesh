@@ -69,8 +69,9 @@ sandbox. Whatever is missing is installed with one button.
   read-write or read-only, served by sftp-server in a bubblewrap sandbox
   with no shell and no access to anything else.
 - **A terminal on the other computer**: one click logs in to it in your own
-  terminal program. On by default with the whole home folder, under a red
-  warning with *Turn off* right in the window.
+  terminal program, in a window tinted with that computer's own color, so it
+  is not taken for a local one. On by default with the whole home folder,
+  under a red warning with *Turn off* right in the window.
 - **Names of your own**: call a computer “Anna's laptop” in the window and on
   its bookmark in the file manager, on this computer only.
 - **Each computer its own rights**: let one computer do less than the others
@@ -127,7 +128,7 @@ bookmarks and KDE's places and ends with the Wayland or X11 display. A root
 helper behind polkit configures sshd (keys only), the firewall and mDNS, and
 installs missing packages. An invitation carries a random 128-bit key;
 instead of the code, both sides prove they know it with an HMAC over the
-whole exchange, so the key never travels. 269 tests, including simulated
+whole exchange, so the key never travels. 276 tests, including simulated
 computers with private sshd instances.
 
 ### Keywords
@@ -197,7 +198,8 @@ do odczytu, podawane z piaskownicy. Czego brakuje, instaluje jeden przycisk.
   każdy do zapisu lub tylko do odczytu, podawane przez sftp-server w
   piaskownicy bubblewrap, bez powłoki i bez dostępu do czegokolwiek innego.
 - **Terminal na drugim komputerze**: jedno kliknięcie loguje do niego w twoim
-  programie terminala. Domyślnie włączony przy całym katalogu domowym, pod
+  programie terminala, w oknie zabarwionym kolorem tamtego komputera, żeby nie
+  wziąć go za lokalne. Domyślnie włączony przy całym katalogu domowym, pod
   czerwonym ostrzeżeniem z przyciskiem *Wyłącz* w oknie.
 - **Własne nazwy**: nazwij komputer „Laptop Ani” w oknie i na jego zakładce w
   menedżerze plików, tylko na tym komputerze.
@@ -256,7 +258,7 @@ utrzymuje dopiski „(off)” w zakładkach GTK i miejscach KDE i kończy się r
 Waylandem albo X11. Pomocnik z uprawnieniami roota za polkit ustawia sshd
 (tylko klucze), zaporę i mDNS oraz instaluje brakujące pakiety. Zaproszenie
 niesie losowy klucz 128-bitowy; zamiast kodu obie strony udowadniają, że go
-znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 269 testów, w
+znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 276 testów, w
 tym symulowane komputery z prywatnymi instancjami sshd.
 
 ### Słowa kluczowe

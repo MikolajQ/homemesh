@@ -467,7 +467,9 @@ ScreenCast portal of xdg-desktop-portal-wlr; GNOME's portal, KDE's spectacle
 and X11 are written but not yet tested on those desktops. Invitations are
 tested with private sshd instances and in the window, not yet between two
 real computers in different places; so are names of your own and permissions
-for one computer at a time. Reports are welcome.
+for one computer at a time. The remote terminal's color has been tried with
+Alacritty, foot, kitty, Konsole, QTerminal, LXTerminal and xterm, not yet with
+GNOME Console or Ptyxis. Reports are welcome.
 
 ## Uninstall
 
@@ -476,7 +478,7 @@ for one computer at a time. Reports are welcome.
 
 ## Development
 
-    make test                            # 254 tests, before a release; the integration tests run private sshd instances
+    make test                            # 276 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 
