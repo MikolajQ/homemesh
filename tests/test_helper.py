@@ -194,6 +194,21 @@ class HelperTest(HelperCase):
         self.assertIn("systemctl stop sshd.service", self.calls())
         self.assertFalse((self.root / "var/lib/homemesh/state.json").exists())
 
+    def test_disable_for_every_user_at_once(self):
+        self.run_helper("enable")
+        state = self.root / "var/lib/homemesh/state.json"
+        saved = json.loads(state.read_text())
+        state.write_text(json.dumps(dict(saved, users=[*saved["users"], "someone-else"])))
+        dropin = self.root / "etc/ssh/sshd_config.d/10-homemesh.conf"
+        self.run_helper("disable")
+        self.assertTrue(dropin.exists())  # someone-else still shares
+        state.write_text(json.dumps(dict(saved, users=[*saved["users"], "someone-else"])))
+        code, steps = self.run_helper("disable", "--all")
+        self.assertEqual(code, 0, steps)
+        self.assertFalse(dropin.exists())
+        self.assertIn("systemctl disable sshd.service", self.calls())
+        self.assertFalse(state.parent.exists())
+
     def test_sshd_that_was_on_stays_on(self):
         (self.state_dir / "enabled-sshd.service").touch()
         (self.state_dir / "running-sshd.service").touch()
@@ -692,6 +707,19 @@ class TailscaleTest(HelperCase):
         self.assertFalse((self.root / "var/lib/tailscale").exists())
         self.assertFalse((self.root / "usr/bin/tailscale").exists())
         self.assertNotIn("tailscale", self.helper_state())
+
+    def test_uninstall_while_the_package_manager_is_busy(self):
+        self.tailscale(HOMEMESH_HELPER_PM="pacman")
+        (self.root / "var/lib/tailscale").mkdir(parents=True)
+        code, steps = self.run_helper("tailscale-remove", "--keep-package", HOMEMESH_HELPER_PM="pacman")
+        self.assertEqual(code, 0, steps)
+        calls = self.calls()
+        for call in ("tailscale logout", "systemctl stop tailscaled.service", "systemctl disable tailscaled.service"):
+            self.assertIn(call, calls)
+        self.assertNotIn("pacman -R", calls)
+        self.assertTrue((self.root / "usr/bin/tailscale").exists())
+        self.assertFalse((self.root / "var/lib/tailscale").exists())
+        self.assertIn("(tailscale) is still installed", steps[-1]["msg"])
 
     def test_uninstall_that_the_package_manager_refuses_changes_nothing(self):
         self.tailscale(HOMEMESH_HELPER_PM="pacman")

@@ -6,7 +6,8 @@
                                      firewall open for the local network; mDNS.
                                      --install: installs the packages that are
                                      missing for that
-    homemesh-helper disable          undo all of that (once no user needs it)
+    homemesh-helper disable [--all]  undo all of that (once no user needs it;
+                                     --all: for every user at once)
     homemesh-helper firewall         the firewall opened again as "enable" opens it
                                      (VPNs reach the pairing port since 0.11)
     homemesh-helper install THING... any of sshd, avahi, nss-mdns, gvfs, bubblewrap,
@@ -14,8 +15,11 @@
     homemesh-helper set-hostname N   rename this computer
     homemesh-helper tailscale        Tailscale installed, started at boot and
                                      controllable by the calling user
-    homemesh-helper tailscale-remove log out, stop and remove Tailscale with its
-                                     service, package source and settings
+    homemesh-helper tailscale-remove [--keep-package]
+                                     log out, stop and remove Tailscale with its
+                                     service, package source and settings.
+                                     --keep-package: all but the package, while
+                                     the package manager is busy (it runs this)
 
 Run through pkexec (from the window) or sudo (from a terminal). Prints one
 JSON object per step for the caller to show. Works with systemd, OpenRC,
@@ -159,6 +163,10 @@ def save_state(state):
         write(STATE, json.dumps(state, indent=1, sort_keys=True) + "\n", 0o600)
     else:
         remove(STATE)
+        try:
+            os.rmdir(P(os.path.dirname(STATE)))
+        except OSError:
+            pass  # not there, or something else is in it
 
 
 def calling_user():
@@ -1111,10 +1119,10 @@ def cmd_firewall():
     save_state(state)
 
 
-def cmd_disable():
+def cmd_disable(everyone=False):
     init = Init()
     state = load_state()
-    users = set(state.get("users", [])) - {calling_user()}
+    users = set() if everyone else set(state.get("users", [])) - {calling_user()}
     if users:
         state["users"] = sorted(users)
         save_state(state)
@@ -1228,7 +1236,7 @@ def removal_error(done):
     return errors[-1] if errors else last_line(done.stderr) or last_line(done.stdout) or str(done.returncode)
 
 
-def cmd_tailscale_remove():
+def cmd_tailscale_remove(keep_package=False):
     """Log out, stop, remove: the package (or the static build), the package
     source and the service that HomeMesh added, and Tailscale's state."""
     state = load_state()
@@ -1239,7 +1247,7 @@ def cmd_tailscale_remove():
     manager = record.get("manager") or package_manager()
     names = record.get("packages") or ["tailscale"]
     env = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C")
-    if cli and not static:
+    if cli and not static and not keep_package:
         if manager not in REMOVE_COMMANDS:
             step("remove", False, N_("HomeMesh does not know this system's package manager. Remove the "
                                      "tailscale package with it."))
@@ -1261,20 +1269,26 @@ def cmd_tailscale_remove():
     if static:
         for path in static:
             remove(path)
-    elif cli:
+    elif cli and not keep_package:
         done = run(*REMOVE_COMMANDS[manager], *names, env=env, timeout=INSTALL_WAIT)
         if done.returncode != 0:
             step("remove", False, N_("Could not remove Tailscale with {tool}: {error}"), tool=manager,
                  error=removal_error(done))
             return
-    remove_sources(record)
-    for path in (APT_SOURCE, DNF_SOURCE):  # also those of a HomeMesh that did not note them
-        if read(path).startswith(SOURCE_MARK):
-            remove(path)
+    package_stays = bool(cli and not static and keep_package)
+    if not package_stays:  # it still gets its updates from there
+        remove_sources(record)
+        for path in (APT_SOURCE, DNF_SOURCE):  # also those of a HomeMesh that did not note them
+            if read(path).startswith(SOURCE_MARK):
+                remove(path)
     if os.path.isdir(P("/var/lib/tailscale")):
         shutil.rmtree(P("/var/lib/tailscale"), ignore_errors=True)
     state.pop("tailscale", None)
     save_state(state)
+    if package_stays:
+        step("remove", True, N_("Tailscale is off. Its package ({package}) is still installed: if nothing else "
+                                "uses it, remove it next."), package=names[0])
+        return
     step("remove", True, N_("Tailscale is uninstalled."))
 
 
@@ -1292,6 +1306,8 @@ def main(argv):
         cmd_install(argv[2:])
     elif len(argv) == 2 and argv[1] == "disable":
         cmd_disable()
+    elif argv[1:] == ["disable", "--all"]:
+        cmd_disable(everyone=True)
     elif len(argv) == 2 and argv[1] == "firewall":
         cmd_firewall()
     elif len(argv) == 3 and argv[1] == "set-hostname":
@@ -1300,6 +1316,8 @@ def main(argv):
         cmd_tailscale()
     elif len(argv) == 2 and argv[1] == "tailscale-remove":
         cmd_tailscale_remove()
+    elif argv[1:] == ["tailscale-remove", "--keep-package"]:
+        cmd_tailscale_remove(keep_package=True)
     else:
         print(__doc__, file=sys.stderr)
         return 2

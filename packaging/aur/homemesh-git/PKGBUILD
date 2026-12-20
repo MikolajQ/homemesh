@@ -60,6 +60,7 @@ EOF
 package() {
   cd "$_name"
   make -s DESTDIR="$pkgdir" PREFIX=/usr install
+  install -Dm644 packaging/arch/homemesh-switch.hook -t "$pkgdir/usr/share/libalpm/hooks/"
   install -Dm644 README.md README.pl.md -t "$pkgdir/usr/share/doc/$_name/"
   install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
   # The modules live in a private directory that users cannot write to, so

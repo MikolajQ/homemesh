@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: homemesh\n"
 "Report-Msgid-Bugs-To: https://github.com/MikolajQ/homemesh/issues\n"
-"POT-Creation-Date: 2026-12-11 10:34+0100\n"
+"POT-Creation-Date: 2026-12-20 19:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,222 +17,229 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: helper/homemesh-helper:440
+#: helper/homemesh-helper:448
 #, python-brace-format
 msgid ""
 "HomeMesh does not know this system's package manager. Install these packages "
 "with it: {packages}."
 msgstr ""
 
-#: helper/homemesh-helper:447
+#: helper/homemesh-helper:455
 #, python-brace-format
 msgid ""
 "Could not install {packages} with {tool}: {error}. Update the system, then "
 "try again."
 msgstr ""
 
-#: helper/homemesh-helper:450
+#: helper/homemesh-helper:458
 #, python-brace-format
 msgid "Installed {packages}."
 msgstr ""
 
-#: helper/homemesh-helper:473
+#: helper/homemesh-helper:481
 msgid "The SSH server is missing."
 msgstr ""
 
-#: helper/homemesh-helper:476
+#: helper/homemesh-helper:484
 msgid ""
 "/etc/ssh/sshd_config does not read the sshd_config.d directory. Add at its "
 "top: Include /etc/ssh/sshd_config.d/*.conf"
 msgstr ""
 
-#: helper/homemesh-helper:491
+#: helper/homemesh-helper:499
 #, python-brace-format
 msgid "The SSH server refused the settings: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:493
+#: helper/homemesh-helper:501
 msgid ""
 "Network logins with keys only, no passwords; the root account is locked out."
 msgstr ""
 
-#: helper/homemesh-helper:499
+#: helper/homemesh-helper:507
 msgid "Unknown init system. Turn on the sshd service by hand."
 msgstr ""
 
-#: helper/homemesh-helper:504
+#: helper/homemesh-helper:512
 #, python-brace-format
 msgid "The sshd service for the {init} init system is missing."
 msgstr ""
 
-#: helper/homemesh-helper:513
+#: helper/homemesh-helper:521
 #, python-brace-format
 msgid "Could not start sshd: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:515
+#: helper/homemesh-helper:523
 msgid "The SSH server is running and will start with the computer."
 msgstr ""
 
-#: helper/homemesh-helper:551
+#: helper/homemesh-helper:559
 msgid "No ufw or firewalld firewall found, so there is nothing to open."
 msgstr ""
 
-#: helper/homemesh-helper:562
+#: helper/homemesh-helper:570
 #, python-brace-format
 msgid ""
 "Firewall ({kind}): ports open for the local network, and SSH and pairing for "
 "VPNs."
 msgstr ""
 
-#: helper/homemesh-helper:578
+#: helper/homemesh-helper:586
 msgid "Firewall: the ports opened for HomeMesh are closed again."
 msgstr ""
 
-#: helper/homemesh-helper:680
+#: helper/homemesh-helper:688
 #, python-brace-format
 msgid ""
 ".local names work ({how}). This overrides MulticastDNS={value} in {path}."
 msgstr ""
 
-#: helper/homemesh-helper:683 helper/homemesh-helper:721
+#: helper/homemesh-helper:691 helper/homemesh-helper:729
 #, python-brace-format
 msgid ".local names work ({how})."
 msgstr ""
 
-#: helper/homemesh-helper:699
+#: helper/homemesh-helper:707
 #, python-brace-format
 msgid ""
 "MulticastDNS={value} in {path} keeps mDNS off in systemd-resolved. Remove "
 "that line, then click “Fix”."
 msgstr ""
 
-#: helper/homemesh-helper:702
+#: helper/homemesh-helper:710
 msgid ""
 "Could not turn on mDNS: the avahi-daemon service is masked. Run: sudo "
 "systemctl unmask avahi-daemon.service avahi-daemon.socket, then click “Fix”."
 msgstr ""
 
-#: helper/homemesh-helper:710
+#: helper/homemesh-helper:718
 msgid ""
 "Avahi, the service that lets other computers find this one by name, is "
 "missing."
 msgstr ""
 
-#: helper/homemesh-helper:718
+#: helper/homemesh-helper:726
 #, python-brace-format
 msgid "Could not start Avahi: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:723
+#: helper/homemesh-helper:731
 msgid "The nss-mdns package, which finds other computers by name, is missing."
 msgstr ""
 
-#: helper/homemesh-helper:969
+#: helper/homemesh-helper:977
 msgid ""
 "Added Tailscale's package source: Tailscale gets updated with the system."
 msgstr ""
 
-#: helper/homemesh-helper:976
+#: helper/homemesh-helper:984
 msgid "Tailscale is already installed."
-msgstr ""
-
-#: helper/homemesh-helper:990
-#, python-brace-format
-msgid "Installed Tailscale with {tool}."
 msgstr ""
 
 #: helper/homemesh-helper:998
 #, python-brace-format
+msgid "Installed Tailscale with {tool}."
+msgstr ""
+
+#: helper/homemesh-helper:1006
+#, python-brace-format
 msgid "Could not install Tailscale: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:1001
+#: helper/homemesh-helper:1009
 #, python-brace-format
 msgid "Installed Tailscale {version} from tailscale.com."
 msgstr ""
 
-#: helper/homemesh-helper:1054
+#: helper/homemesh-helper:1062
 msgid "Unknown init system. Turn on the tailscaled service by hand."
 msgstr ""
 
-#: helper/homemesh-helper:1064
+#: helper/homemesh-helper:1072
 #, python-brace-format
 msgid "Could not start Tailscale: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:1069
+#: helper/homemesh-helper:1077
 #, python-brace-format
 msgid "Tailscale did not start within {seconds} seconds."
 msgstr ""
 
-#: helper/homemesh-helper:1073
+#: helper/homemesh-helper:1081
 msgid "Tailscale is running and will start with the computer."
 msgstr ""
 
-#: helper/homemesh-helper:1083
+#: helper/homemesh-helper:1091
 #, python-brace-format
 msgid "Could not let {user} control Tailscale: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:1086
+#: helper/homemesh-helper:1094
 #, python-brace-format
 msgid ""
 "{user} can log in to Tailscale and turn it on and off without the "
 "administrator password."
 msgstr ""
 
-#: helper/homemesh-helper:1108
+#: helper/homemesh-helper:1116
 msgid "Sharing is off on this computer. Turn it on first."
 msgstr ""
 
-#: helper/homemesh-helper:1121
+#: helper/homemesh-helper:1129
 msgid ""
 "Other users of this computer still share their folders, so the SSH server "
 "stays on."
 msgstr ""
 
-#: helper/homemesh-helper:1136
+#: helper/homemesh-helper:1144
 msgid "The SSH server is back to its settings from before HomeMesh."
 msgstr ""
 
-#: helper/homemesh-helper:1145
+#: helper/homemesh-helper:1153
 msgid ""
 "A name may have lowercase letters, digits and hyphens (no hyphen at the "
 "start or end)."
 msgstr ""
 
-#: helper/homemesh-helper:1166
+#: helper/homemesh-helper:1174
 #, python-brace-format
 msgid "This computer is now called {name} ({name}.local)."
 msgstr ""
 
-#: helper/homemesh-helper:1182
+#: helper/homemesh-helper:1190
 msgid ""
 "Tailscale will keep itself up to date (signed releases from tailscale.com)."
 msgstr ""
 
-#: helper/homemesh-helper:1184
+#: helper/homemesh-helper:1192
 #, python-brace-format
 msgid "Could not turn on Tailscale's own updates: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:1244
+#: helper/homemesh-helper:1252
 msgid ""
 "HomeMesh does not know this system's package manager. Remove the tailscale "
 "package with it."
 msgstr ""
 
-#: helper/homemesh-helper:1250 helper/homemesh-helper:1267
+#: helper/homemesh-helper:1258 helper/homemesh-helper:1275
 #, python-brace-format
 msgid "Could not remove Tailscale with {tool}: {error}"
 msgstr ""
 
-#: helper/homemesh-helper:1255
+#: helper/homemesh-helper:1263
 msgid "Logged this computer out of Tailscale."
 msgstr ""
 
-#: helper/homemesh-helper:1278 homemesh/cli.py:214 homemesh/gui.py:1959
+#: helper/homemesh-helper:1289
+#, python-brace-format
+msgid ""
+"Tailscale is off. Its package ({package}) is still installed: if nothing "
+"else uses it, remove it next."
+msgstr ""
+
+#: helper/homemesh-helper:1292 homemesh/cli.py:214 homemesh/gui.py:1959
 msgid "Tailscale is uninstalled."
 msgstr ""
 
@@ -2479,15 +2486,62 @@ msgstr ""
 msgid "the tailscaled service"
 msgstr ""
 
-#: homemesh/terminal.py:163
+#: homemesh/terminal.py:171
 msgid "Press Enter to close this window."
 msgstr ""
 
 #. Translators: at the start of the title of a terminal window logged in to
 #. another computer, in square brackets: [Remote: Anna's laptop] ~ — fish
-#: homemesh/terminal.py:274
+#: homemesh/terminal.py:282
 #, python-brace-format
 msgid "Remote: {name}"
+msgstr ""
+
+#: homemesh/uninstall.py:64
+msgid "[Y/n]"
+msgstr ""
+
+#: homemesh/uninstall.py:64
+msgid "[y/N]"
+msgstr ""
+
+#: homemesh/uninstall.py:110
+msgid "no answer"
+msgstr ""
+
+#: homemesh/uninstall.py:133
+msgid ""
+"The package runs this when it is removed. By hand: homemesh reset, then "
+"homemesh disable"
+msgstr ""
+
+#: homemesh/uninstall.py:142
+msgid ""
+"HomeMesh: undo its settings as well? This computer leaves the group, the "
+"paired computers can no longer log in here, and sshd, firewall and mDNS go "
+"back to how they were."
+msgstr ""
+
+#: homemesh/uninstall.py:145
+msgid ""
+"HomeMesh's settings stay. The paired computers can still log in here over "
+"SSH."
+msgstr ""
+
+#: homemesh/uninstall.py:148
+msgid ""
+"Log this computer out of Tailscale and turn it off as well? Say no if you "
+"use Tailscale for anything else."
+msgstr ""
+
+#: homemesh/uninstall.py:155
+#, python-brace-format
+msgid "{user}: left the group, settings removed."
+msgstr ""
+
+#: homemesh/uninstall.py:156
+#, python-brace-format
+msgid "{user}: could not remove the settings: {error}"
 msgstr ""
 
 #: homemesh/watch.py:656

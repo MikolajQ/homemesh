@@ -476,18 +476,33 @@ xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 są napisane, ale
 jeszcze nie sprawdzone na tych pulpitach. Zaproszenia są sprawdzone na
 prywatnych instancjach sshd i w oknie, jeszcze nie między dwoma prawdziwymi
 komputerami w różnych miejscach; tak samo własne nazwy i uprawnienia dla
-każdego komputera osobno. Kolor i tytuł zdalnego terminala sprawdzone w
-Alacritty, foot, kitty, Konsole, QTerminal, LXTerminal i xterm, jeszcze nie
-w Konsoli GNOME ani w Ptyxis. Zgłoszenia mile widziane.
+każdego komputera osobno. Pytania przy usuwaniu pakietu sprawdzone z pacmanem
+w piaskownicy, jeszcze nie w graficznym menedżerze pakietów. Kolor i tytuł
+zdalnego terminala sprawdzone w Alacritty, foot, kitty, Konsole, QTerminal,
+LXTerminal i xterm, jeszcze nie w Konsoli GNOME ani w Ptyxis. Zgłoszenia mile
+widziane.
 
 ## Odinstalowanie
 
-    homemesh reset && homemesh disable
     sudo pacman -R homemesh      # albo homemesh-git
+
+Pakiet pyta, czy cofnąć też ustawienia HomeMesh:
+- **Ustawienia** (Enter: tak): każdy użytkownik tego komputera opuszcza swoją
+  grupę, znikają klucze połączonych komputerów, zakładki i autostart, a `sshd`,
+  zapora i mDNS wracają do stanu sprzed HomeMesh. To samo robią `homemesh reset`
+  i `homemesh disable`. Jeśli odpowiesz „nie”, połączone komputery nadal mogą
+  się logować przez SSH.
+- **Tailscale** (Enter: nie): wylogowuje ten komputer, wyłącza usługę i usuwa
+  jej ustawienia. Sam pakiet `tailscale` zostaje, bo pacman jest w tej chwili
+  zajęty: `sudo pacman -R tailscale`.
+
+Z `--noconfirm`, w graficznym menedżerze pakietów albo po minucie bez odpowiedzi
+ustawienia znikają, a Tailscale zostaje. Zamiana `homemesh` na `homemesh-git`
+(lub odwrotnie) niczego nie rusza.
 
 ## Dla programistów
 
-    make test                            # 282 testy, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 296 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 

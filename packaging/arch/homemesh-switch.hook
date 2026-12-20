@@ -1,0 +1,13 @@
+# Runs while one HomeMesh package is installed and the other one comes in its
+# place: then pre_remove (homemesh.install) must not undo the settings.
+# "Install" does not match an upgrade, a reinstallation or a removal.
+[Trigger]
+Operation = Install
+Type = Package
+Target = homemesh
+Target = homemesh-git
+
+[Action]
+Description = Keeping the settings of HomeMesh...
+When = PreTransaction
+Exec = /bin/sh -c 'echo "$PPID" > /run/homemesh-switch'

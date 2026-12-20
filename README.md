@@ -471,18 +471,33 @@ ScreenCast portal of xdg-desktop-portal-wlr; GNOME's portal, KDE's spectacle
 and X11 are written but not yet tested on those desktops. Invitations are
 tested with private sshd instances and in the window, not yet between two
 real computers in different places; so are names of your own and permissions
-for one computer at a time. The remote terminal's color and title have been
-tried with Alacritty, foot, kitty, Konsole, QTerminal, LXTerminal and xterm,
-not yet with GNOME Console or Ptyxis. Reports are welcome.
+for one computer at a time. The questions at removal have been tried with
+pacman in a sandbox, not yet in a graphical package manager. The remote
+terminal's color and title have been tried with Alacritty, foot, kitty,
+Konsole, QTerminal, LXTerminal and xterm, not yet with GNOME Console or
+Ptyxis. Reports are welcome.
 
 ## Uninstall
 
-    homemesh reset && homemesh disable
     sudo pacman -R homemesh      # or homemesh-git
+
+The package asks whether to undo HomeMesh's settings as well:
+- **The settings** (Enter: yes): every user of this computer leaves their
+  group, the paired computers' keys, bookmarks and autostart go, and `sshd`,
+  the firewall and mDNS return to how they were before HomeMesh. That is
+  `homemesh reset` and `homemesh disable`. If you say no, the paired computers
+  can still log in over SSH.
+- **Tailscale** (Enter: no): logs this computer out, turns the service off and
+  deletes its settings. The `tailscale` package itself stays, as pacman is busy
+  at that moment: `sudo pacman -R tailscale`.
+
+With `--noconfirm`, in a graphical package manager, or after a minute without
+an answer, the settings go and Tailscale stays. Replacing `homemesh` with
+`homemesh-git`, or the other way round, keeps everything.
 
 ## Development
 
-    make test                            # 282 tests, before a release; the integration tests run private sshd instances
+    make test                            # 296 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 
