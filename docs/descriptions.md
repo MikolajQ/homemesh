@@ -84,7 +84,7 @@ sandbox. Whatever is missing is installed with one button.
 - **A look at the screen**: a live view of another computer's screen,
   picture by picture and only when something changed, fitted to the network;
   a notification there says who is looking, and each computer can turn it
-  off. Works on X11, wlroots compositors, KDE Plasma and GNOME.
+  off. A screen that is off can be woken. Works on X11, wlroots compositors, KDE Plasma and GNOME.
 - **Away from home**: sets up Tailscale with one click (install, service and
   login, no commands, with or without systemd) and also works with NetBird,
   ZeroTier, Yggdrasil, Nebula or WireGuard; each connection uses the local
@@ -129,7 +129,7 @@ bookmarks and KDE's places and ends with the Wayland or X11 display. A root
 helper behind polkit configures sshd (keys only), the firewall and mDNS, and
 installs missing packages. An invitation carries a random 128-bit key;
 instead of the code, both sides prove they know it with an HMAC over the
-whole exchange, so the key never travels. 296 tests, including simulated
+whole exchange, so the key never travels. 318 tests, including simulated
 computers with private sshd instances.
 
 ### Keywords
@@ -213,7 +213,7 @@ do odczytu, podawane z piaskownicy. Czego brakuje, instaluje jeden przycisk.
   jeśli chcesz, „od laptop”. Czeka, gdy tamten ekran jest zablokowany.
 - **Podgląd ekranu**: ekran drugiego komputera na żywo, obraz po obrazie i
   tylko po zmianie, dopasowany do sieci; powiadomienie tam mówi, kto ogląda,
-  a każdy komputer może to wyłączyć. Działa w X11, kompozytorach wlroots, KDE
+  a każdy komputer może to wyłączyć. Zgaszony ekran można wybudzić. Działa w X11, kompozytorach wlroots, KDE
   Plasma i GNOME.
 - **Poza domem**: ustawia Tailscale jednym kliknięciem (instalacja, usługa i
   logowanie, bez poleceń, z systemd i bez niego), działa też z NetBird,
@@ -260,7 +260,7 @@ utrzymuje dopiski „(off)” w zakładkach GTK i miejscach KDE i kończy się r
 Waylandem albo X11. Pomocnik z uprawnieniami roota za polkit ustawia sshd
 (tylko klucze), zaporę i mDNS oraz instaluje brakujące pakiety. Zaproszenie
 niesie losowy klucz 128-bitowy; zamiast kodu obie strony udowadniają, że go
-znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 296 testów, w
+znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 318 testów, w
 tym symulowane komputery z prywatnymi instancjami sshd.
 
 ### Słowa kluczowe

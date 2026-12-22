@@ -302,6 +302,12 @@ On a 1920×1080 screen a picture is 30–310 KB and takes 20–70 ms to make.
 *Save* keeps the current picture; `homemesh screen laptop` saves one from a
 terminal.
 
+A screen that is off (blanked after a while, or a closed lid) has no picture;
+the window says so and shows it as soon as it turns on. *Wake the screen* turns
+it on, like a nudge of the mouse there: a locked screen stays locked, and left
+alone the screen goes off again as usual. With several monitors you see the
+ones that are on.
+
 On the watched computer, while someone looks, a notification says who.
 *Let other computers see this screen* (in *What other computers see*, on by
 default) turns it off; the others then grey out *Show the screen…*.
@@ -468,7 +474,8 @@ pcmanfm-qt; Dolphin's side, installing packages outside Arch and the systems
 without systemd (OpenRC, runit, s6, dinit) are written but not yet tested for
 real. Messages and the screen have been tried on labwc and through the
 ScreenCast portal of xdg-desktop-portal-wlr; GNOME's portal, KDE's spectacle
-and X11 are written but not yet tested on those desktops. Invitations are
+and X11, and waking the screen on KDE and GNOME, are written but not yet
+tested on those desktops. Invitations are
 tested with private sshd instances and in the window, not yet between two
 real computers in different places; so are names of your own and permissions
 for one computer at a time. The questions at removal have been tried with
@@ -497,7 +504,7 @@ an answer, the settings go and Tailscale stays. Replacing `homemesh` with
 
 ## Development
 
-    make test                            # 296 tests, before a release; the integration tests run private sshd instances
+    make test                            # 318 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 

@@ -13,6 +13,10 @@ Hyprland, niri…) with grim; KDE Plasma with spectacle; GNOME through the
 ScreenCast portal (screencast.py), which asks once, when HomeMesh is set
 up there, and then remembers. While someone looks, a notification on that
 screen says who.
+
+A screen that is off (blanked after a while, a closed lid) has no picture:
+the viewer says so, waits for it to turn on, and can ask to wake it (wake.py).
+With several monitors, the ones that are on are shown.
 """
 
 import ctypes
@@ -36,6 +40,8 @@ MAX_PICTURE = 32 * 1024 * 1024
 # at the top, 30 KB at the bottom; scaling and encoding take 11–40 ms.
 LEVELS = ((1.0, 80), (1.0, 65), (0.75, 60), (0.5, 60), (0.5, 45), (0.35, 45))
 FASTEST, SLOWEST = 0.5, 5.0  # seconds between pictures
+ASLEEP = 2.0  # seconds between questions to a screen that is off
+DRM = "/sys/class/drm"
 
 
 class Unavailable(Exception):
@@ -44,6 +50,40 @@ class Unavailable(Exception):
     def __init__(self, reason, things=(), detail=""):
         super().__init__(detail or reason)
         self.reason, self.things, self.detail = reason, list(things), detail
+
+
+# ------------------------------------------------------------- monitors
+
+def monitors():
+    """(on, off): the names of the connected monitors, as the kernel sees them.
+
+    Both empty where it does not say (a nested or virtual desktop, some
+    drivers), so only "off, and none on" means anything. The names are the
+    ones Wayland compositors use: eDP-1, HDMI-A-1.
+    """
+    on, off = [], []
+    try:
+        entries = sorted(os.listdir(DRM))
+    except OSError:
+        entries = []
+    for entry in entries:
+        card, _sep, name = entry.partition("-")
+        if not name or not card.startswith("card"):
+            continue
+        try:
+            with open(os.path.join(DRM, entry, "status")) as f:
+                if f.read().strip() != "connected":
+                    continue
+            with open(os.path.join(DRM, entry, "dpms")) as f:
+                (on if f.read().strip() == "On" else off).append(name)
+        except OSError:
+            continue  # unplugged meanwhile
+    return tuple(on), tuple(off)
+
+
+def all_off(seen):
+    on, off = seen
+    return bool(off) and not on
 
 
 # ------------------------------------------------------------ backends
@@ -113,19 +153,64 @@ def parse_ppm(raw):
     return pixels, width, height
 
 
+def _run(command, env, timeout):
+    """What a screenshot program printed; Unavailable when it failed or hung."""
+    try:
+        done = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Unavailable("failed", detail=_("{program} did not finish").format(program=command[0]))
+    if done.returncode != 0:
+        raise Unavailable("failed", detail=done.stderr.decode(errors="replace").strip())
+    return done.stdout
+
+
+def side_by_side(pictures):
+    """One picture of several (pixels, width, height), left to right."""
+    if len(pictures) == 1:
+        return pictures[0]
+    height = max(picture[2] for picture in pictures)
+    padded = [(pixels + bytes((height - tall) * wide * 3), wide * 3) for pixels, wide, tall in pictures]
+    rows = (pixels[row * stride:(row + 1) * stride] for row in range(height) for pixels, stride in padded)
+    return b"".join(rows), sum(picture[1] for picture in pictures), height
+
+
 class Grim:
+    """A monitor that is off but still part of the desktop (wlopm, swayidle)
+    makes grim fail ("no supported format found") or wait without end, also
+    when the other monitors are on. Those are then asked one by one."""
     name = "grim"
 
     def __init__(self, env):
         self.env = env
+        self.seen, self.whole = None, True  # the monitors last time; does grim take all of them at once?
+
+    def _shot(self, timeout, *options):
+        return parse_ppm(_run(["grim", *options, "-t", "ppm", "-"], self.env, timeout))
+
+    def _try(self, seen):
+        on, off = seen
+        if self.whole:
+            try:
+                return self._shot(2 if off else 10)
+            except Unavailable:
+                if not (on and off):
+                    raise
+                self.whole = False
+        return side_by_side([self._shot(10, "-o", name) for name in on])
 
     def grab(self):
         """(RGB pixels, width, height, stride)"""
-        done = subprocess.run(["grim", "-t", "ppm", "-"], env=self.env, capture_output=True, timeout=10)
-        if done.returncode != 0:
-            raise Unavailable("failed", detail=done.stderr.decode(errors="replace").strip())
-        pixels, width, height = parse_ppm(done.stdout)
-        return pixels, width, height, width * 3
+        for last_try in (False, True):
+            seen = monitors()
+            if seen != self.seen:
+                self.seen, self.whole = seen, True
+            try:
+                pixels, width, height = self._try(seen)
+                return pixels, width, height, width * 3
+            except Unavailable:
+                if last_try or monitors() == seen:
+                    raise
+                # a monitor went on or off just then: once more
 
     def close(self):
         pass
@@ -141,10 +226,9 @@ class Spectacle:
 
     def grab(self):
         path = os.path.join(self.dir, "screen.png")
-        done = subprocess.run(["spectacle", "--background", "--nonotify", "--fullscreen", "--output", path],
-                              env=self.env, capture_output=True, timeout=20)
-        if done.returncode != 0 or not os.path.exists(path):
-            raise Unavailable("failed", detail=done.stderr.decode(errors="replace").strip())
+        _run(["spectacle", "--background", "--nonotify", "--fullscreen", "--output", path], self.env, 20)
+        if not os.path.exists(path):
+            raise Unavailable("failed", detail=_("{program} did not finish").format(program="spectacle"))
         GdkPixbuf, _GLib = _pixbuf_module()
         picture = GdkPixbuf.Pixbuf.new_from_file(path)
         os.unlink(path)
@@ -361,17 +445,31 @@ def serve(stdin=None, stdout=None, caller=None):
     except Unavailable as error:
         _send(stdout, {"error": error.reason, "missing": error.things, "detail": error.detail})
         return 1
-    sign = Sign(env, viewer)
-    last = None
+    from .wake import Waker
+    sign, waker = Sign(env, viewer), Waker(env)
+    last = asleep = None  # asleep: the monitors when there was no picture because all were off
     try:
         _send(stdout, {"ok": True, "backend": grabber.name})
         while (request := _request(stdin)) is not None:
             started = time.monotonic()
-            try:
-                pixels, width, height, stride = grabber.grab()
-            except Unavailable as error:
-                _send(stdout, {"error": error.reason, "detail": error.detail})
-                return 1
+            failed = asleep is not None and bool(request.get("wake")) and not waker.wake()
+            if asleep is None or monitors() != asleep:
+                asleep = None
+                try:
+                    pixels, width, height, stride = grabber.grab()
+                except Unavailable as error:
+                    seen = monitors()
+                    if error.reason != "failed" or not all_off(seen):
+                        _send(stdout, {"error": error.reason, "detail": error.detail})
+                        return 1
+                    asleep = seen
+            if asleep is not None:
+                if not request.get("waits"):  # a viewer before 0.16
+                    _send(stdout, {"error": "failed", "detail": _("its screen is off")})
+                    return 1
+                last = None  # the viewer shows no picture now, so the next one is not the "same"
+                _send(stdout, {"asleep": True, "failed": failed, "took": _ms(started)})
+                continue
             scale, quality = _level(request, width)
             digest = hashlib.blake2b(pixels, digest_size=16).digest()
             key = (digest, scale, quality)
@@ -385,6 +483,7 @@ def serve(stdin=None, stdout=None, caller=None):
     except (BrokenPipeError, ConnectionResetError):
         pass
     finally:
+        waker.close()
         sign.close()
         grabber.close()
     return 0
@@ -440,20 +539,28 @@ class ViewError(Exception):
 class Viewer:
     """The watching side, in a thread: shows pictures through `on_picture`.
 
-    on_picture(jpeg, info) and on_end(error or None) are called in the
-    viewer's thread; a window passes them on to its main loop. `room()`
-    says how many pixels wide the picture may be shown.
+    on_picture(jpeg, info), on_asleep(failed) (that screen is off, `failed`:
+    also after wake(); pictures follow once it is on) and on_end(error or
+    None) are called in the viewer's thread; a window passes them on to its
+    main loop. `room()` says how many pixels wide the picture may be shown.
     """
 
-    def __init__(self, alias, peer, sender, on_picture, on_end, room=lambda: None):
+    def __init__(self, alias, peer, sender, on_picture, on_end, room=lambda: None, on_asleep=lambda failed: None):
         self.alias, self.peer, self.sender = alias, peer, sender
-        self.on_picture, self.on_end, self.room = on_picture, on_end, room
+        self.on_picture, self.on_end, self.room, self.on_asleep = on_picture, on_end, room, on_asleep
         self.process = None
-        self.stopped = False
+        self.stopped = self.waking = False
+        self.hurry = threading.Event()  # do not wait for the next picture's time
         self.pace = Pace()
+
+    def wake(self):
+        """Ask that computer to turn its screen on."""
+        self.waking = True
+        self.hurry.set()
 
     def stop(self):
         self.stopped = True
+        self.hurry.set()
         process = self.process
         if process and process.poll() is None:
             try:
@@ -481,13 +588,17 @@ class Viewer:
         process = self.process
         if process is None:
             return
-        if process.poll() is None:
-            process.terminate()
         try:
-            process.wait(5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+            process.stdin.close()  # the other side takes its notification away and ends
+        except (OSError, ValueError):
+            pass
+        for give_up in (process.terminate, process.kill):
+            try:
+                process.wait(3)
+                break
+            except subprocess.TimeoutExpired:
+                give_up()
+        process.wait()
         for stream in (process.stdin, process.stdout, process.stderr):
             try:
                 stream.close()
@@ -504,7 +615,9 @@ class Viewer:
         while not self.stopped:
             started = time.monotonic()
             scale, quality = self.pace.next()
-            request = {"scale": scale, "quality": quality}
+            request = {"scale": scale, "quality": quality, "waits": True}
+            if self.waking:
+                self.waking, request["wake"] = False, True
             room = self.room()
             if room:
                 request["fit"] = int(room)
@@ -513,7 +626,11 @@ class Viewer:
             if header.get("error"):
                 raise ViewError(self._refusal(header))
             took = header.get("took", 0) / 1000
-            if not header.get("same"):
+            pause = self.pace.interval
+            if header.get("asleep"):
+                pause = ASLEEP
+                self.on_asleep(bool(header.get("failed")))
+            elif not header.get("same"):
                 size = header.get("size")
                 if not isinstance(size, int) or not 0 < size <= MAX_PICTURE:
                     raise ViewError(_("The picture from {name} is damaged.").format(name=state.shown(self.peer)))
@@ -524,9 +641,11 @@ class Viewer:
                 self.on_picture(jpeg, {"width": header.get("width"), "height": header.get("height"),
                                        "screen": screen, "size": size, "interval": self.pace.interval,
                                        "quality": quality})
-            wait = self.pace.interval - (time.monotonic() - started)
+                pause = self.pace.interval
+            wait = pause - (time.monotonic() - started)
             if wait > 0 and not self.stopped:
-                time.sleep(wait)
+                self.hurry.wait(wait)
+            self.hurry.clear()
 
     def _ask(self, request):
         try:
@@ -588,6 +707,10 @@ class Viewer:
         return _("{name} could not take a screenshot: {error}").format(name=name, error=detail or reason)
 
 
+def asleep_text(peer):
+    return _("The screen of {name} is off.").format(name=state.shown(peer))
+
+
 def refused_text(peer):
     return _("{name} does not show its screen to this computer.").format(name=state.shown(peer))
 
@@ -600,10 +723,14 @@ def snapshot(alias, peer, sender, timeout=60):
         result["jpeg"] = jpeg
         viewer.stop()
 
+    def asleep(_failed):
+        result["error"] = asleep_text(peer)
+        viewer.stop()
+
     def end(error):
         result.setdefault("error", error)
 
-    viewer = Viewer(alias, peer, sender, picture, end)
+    viewer = Viewer(alias, peer, sender, picture, end, on_asleep=asleep)
     deadline = time.monotonic() + timeout
     thread = threading.Thread(target=viewer.run, daemon=True)
     thread.start()

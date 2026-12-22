@@ -304,6 +304,12 @@ niż okno. Przy ekranie 1920×1080 obraz ma 30–310 KB, a jego zrobienie trwa
 20–70 ms. *Zapisz* zachowuje bieżący obraz; `homemesh screen laptop` zapisuje
 jeden z terminala.
 
+Wyłączony ekran (wygaszony po chwili bezczynności albo z zamkniętą klapą) nie
+ma obrazu; okno mówi o tym i pokazuje go, gdy tylko ekran się włączy. *Wybudź
+ekran* włącza go tak, jak poruszenie tamtą myszą: zablokowany pozostaje
+zablokowany, a nieużywany znów zgaśnie jak zwykle. Przy kilku monitorach widać
+te włączone.
+
 Na oglądanym komputerze, dopóki ktoś ogląda, powiadomienie mówi, kto.
 *Pozwól innym komputerom oglądać ten ekran* (w *Co widzą inne komputery*,
 domyślnie włączone) wyłącza podgląd; pozostałe komputery mają wtedy szare
@@ -472,8 +478,9 @@ z GNOME, KDE Plasma i LXQt. Oznaczanie wyłączonych komputerów sprawdzone z
 pcmanfm-qt; obsługa Dolphina, instalowanie pakietów poza Archem i systemy bez
 systemd (OpenRC, runit, s6, dinit) są napisane, ale jeszcze nie sprawdzone na
 żywo. Komunikaty i ekran sprawdzone na labwc i przez portal ScreenCast z
-xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 są napisane, ale
-jeszcze nie sprawdzone na tych pulpitach. Zaproszenia są sprawdzone na
+xdg-desktop-portal-wlr; portal GNOME, spectacle w KDE i X11 oraz
+wybudzanie ekranu w KDE i GNOME są napisane, ale jeszcze nie sprawdzone na
+tych pulpitach. Zaproszenia są sprawdzone na
 prywatnych instancjach sshd i w oknie, jeszcze nie między dwoma prawdziwymi
 komputerami w różnych miejscach; tak samo własne nazwy i uprawnienia dla
 każdego komputera osobno. Pytania przy usuwaniu pakietu sprawdzone z pacmanem
@@ -502,7 +509,7 @@ ustawienia znikają, a Tailscale zostaje. Zamiana `homemesh` na `homemesh-git`
 
 ## Dla programistów
 
-    make test                            # 296 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 318 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 

@@ -1112,15 +1112,24 @@ class ScreenWindow(Gtk.Window):
         problem_box = vbox(12, Gtk.Image(icon_name="dialog-warning-symbolic", pixel_size=48), self.problem,
                            margin=24)
         problem_box.set_valign(Gtk.Align.CENTER)
+        self.asleep = label("", wrap=True, xalign=0.5, chars=60)
+        self.wake = button(_("Wake the screen"), self._wake)
+        self.wake.set_halign(Gtk.Align.CENTER)
+        self._ready_to_wake()
+        asleep = vbox(12, Gtk.Image(icon_name="video-display-symbolic", pixel_size=48), self.asleep, self.wake,
+                      margin=24)
+        asleep.set_valign(Gtk.Align.CENTER)
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
         self.stack.add_named(waiting, "waiting")
         self.stack.add_named(self.picture, "picture")
+        self.stack.add_named(asleep, "asleep")
         self.stack.add_named(problem_box, "problem")
         self.stack.add_css_class("screen")
         self.set_child(vbox(0, self.stack, self.status))
         self.room = 960
         self.viewer = screen.Viewer(alias, peer, hostname(), lambda jpeg, info: idle(self._show, jpeg, info),
-                                    lambda error: idle(self._ended, error), lambda: self.room)
+                                    lambda error: idle(self._ended, error), lambda: self.room,
+                                    lambda failed: idle(self._asleep, failed))
         self.connect("close-request", self._closing)
         threading.Thread(target=self.viewer.run, daemon=True).start()
 
@@ -1137,6 +1146,7 @@ class ScreenWindow(Gtk.Window):
         self.picture.set_paintable(texture)
         self.stack.set_visible_child_name("picture")
         self.save.set_sensitive(True)
+        self._ready_to_wake()  # for the next time
         self.room = max(320, self.picture.get_width() * self.get_scale_factor())
         width, height = info["screen"]
         self.status.set_text(_("Changed at {time} · {width}×{height}, sent at {percent}% · {size} KB · "
@@ -1144,6 +1154,22 @@ class ScreenWindow(Gtk.Window):
             time=time.strftime("%H:%M:%S"), width=width, height=height,
             percent=round(100 * info["width"] / width) if width else 100, size=max(1, info["size"] // 1024),
             seconds=f"{info['interval']:.1f}".rstrip("0").rstrip(".")))
+
+    def _asleep(self, failed):
+        if failed:
+            self.asleep.set_text(_("The screen of {name} could not be turned on from here. The picture appears "
+                                   "once someone turns it on there.").format(name=state.shown(self.peer)))
+            self.wake.set_sensitive(True)
+        self.stack.set_visible_child_name("asleep")
+        self.status.set_text("")
+
+    def _wake(self):
+        self.wake.set_sensitive(False)  # until the picture or "failed"
+        self.viewer.wake()
+
+    def _ready_to_wake(self):
+        self.asleep.set_text(screen.asleep_text(self.peer) + " " + _("The picture appears here once it turns on."))
+        self.wake.set_sensitive(True)
 
     def _ended(self, error):
         if error is None:
