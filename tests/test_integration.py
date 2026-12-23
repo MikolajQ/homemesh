@@ -64,7 +64,10 @@ class Computer:
         self.env.update(env)
         wrapper = self.dir / "force-command"
         exports = " ".join(f"{k}='{v}'" for k, v in self.env.items() if k.startswith(("HOMEMESH_", "PYTHON")))
+        # Messages: only that they arrive. The real thing would open a window on this desktop.
         wrapper.write_text("#!/bin/sh\n"
+                           '[ "$SSH_ORIGINAL_COMMAND" = "homemesh message-serve" ] && '
+                           "echo 'HOMEMESH-MESSAGE {\"shown\": true}' && exit\n"
                            f'[ "$SSH_ORIGINAL_COMMAND" = "homemesh sync-serve" ] || exit 64\n'
                            f"exec env {exports} {sys.executable} -m homemesh sync-serve\n")
         wrapper.chmod(0o755)
@@ -75,11 +78,16 @@ class Computer:
             f"PidFile {self.dir / 'sshd.pid'}", f"AuthorizedKeysFile {self.home / '.ssh/authorized_keys'}",
             "StrictModes no", "UsePAM no", "PasswordAuthentication no", "KbdInteractiveAuthentication no",
             f"ForceCommand {wrapper}", "LogLevel ERROR", ""]))
+        # OpenSSH 9.8 and later locks an address out for a while after a few refused keys. The tests
+        # get those within seconds.
+        self.options = ["-o", "PerSourcePenalties=no"]
+        if subprocess.run([SSHD, "-t", *self.options, "-f", str(config)], capture_output=True).returncode != 0:
+            self.options = []
         self.start()
 
     def start(self):
         with open(self.dir / "sshd.log", "w") as log:
-            self.sshd = subprocess.Popen([SSHD, "-D", "-e", "-f", str(self.dir / "sshd_config")],
+            self.sshd = subprocess.Popen([SSHD, "-D", "-e", *self.options, "-f", str(self.dir / "sshd_config")],
                                          stdout=subprocess.DEVNULL, stderr=log)
         if not wait_port(self.ssh_port, address=self.listen):
             raise unittest.SkipTest(f"sshd did not start: {(self.dir / 'sshd.log').read_text()[-300:]}")
@@ -306,6 +314,56 @@ class IntroductionTest(unittest.TestCase):
         self.assertIs(alfa.peers()["gamma"]["knows_us"], True)
         self.assertIn(gamma.state()["id"], alfa.state()["letters"])  # from now on gamma vouches for alfa, too
         self.assertNotIn("does not know", alfa.run("status").stdout)
+
+
+@before_release
+@unittest.skipUnless(os.path.exists(SSHD) and shutil.which("ssh"), "needs OpenSSH")
+class RefusedTest(unittest.TestCase):
+    """gamma does not take alfa's key: it has lost it, or removed alfa."""
+
+    setUpClass = classmethod(IntroductionTest.setUpClass.__func__)
+    tearDownClass = classmethod(IntroductionTest.tearDownClass.__func__)
+
+    def test_messages_and_removal(self):
+        alfa, beta, gamma = self.computers
+        GroupTest.pair(self, gamma, beta)
+        GroupTest.pair(self, alfa, beta)
+        port = free_port()
+        alfa.env["HOMEMESH_PORT"] = str(port)
+        gamma.watch(port)
+        self.assertTrue(wait_udp("127.0.0.4", port))
+        beta.stop()
+        sent = alfa.run("message", "gamma", "Hej")
+        self.assertIn("Shown on gamma", sent.stdout, sent.stdout + sent.stderr)
+
+        # Something else wrote gamma's authorized_keys: alfa's letter from beta brings its line back.
+        (gamma.home / ".ssh/authorized_keys").write_text("")
+        sent = alfa.run("message", "gamma", "Hej")
+        self.assertIn("Shown on gamma", sent.stdout, sent.stdout + sent.stderr)
+        self.assertIn(f"homemesh:{alfa.state()['id']}", gamma.authorized())
+
+        # Removed on gamma, and nobody told alfa.
+        removed = gamma.run("remove", "alfa")
+        self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+        time.sleep(1)  # the watcher there takes it in
+        sent = alfa.run("message", "gamma", "Hej")
+        self.assertIn("gamma says that this computer was removed from the group", sent.stdout, sent.stderr)
+        self.assertNotIn("alfa", gamma.peers())  # the letters did not undo it
+        self.assertIs(alfa.peers()["gamma"]["removed_us"], True)
+        self.assertIn("removed this computer from the group", alfa.run("status").stdout)
+        self.assertIn("✗ gamma: removed this computer from the group", alfa.run("sync").stdout)
+
+        # Removing gamma on alfa now is no business of the others.
+        gone = alfa.run("remove", "gamma")
+        self.assertIn("no access to this computer any more", gone.stdout, gone.stderr)
+        self.assertNotIn(gamma.state()["id"], alfa.state()["removed"])
+
+        # Paired again: all is well.
+        alfa.env["HOMEMESH_PORT"] = str(alfa.pair_port)
+        GroupTest.pair(self, alfa, gamma)
+        self.assertNotIn("removed_us", alfa.peers()["gamma"])
+        sent = alfa.run("message", "gamma", "Hej")
+        self.assertIn("Shown on gamma", sent.stdout, sent.stdout + sent.stderr)
 
 
 @before_release

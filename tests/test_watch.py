@@ -3,6 +3,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import unittest
 
@@ -270,6 +271,31 @@ class WatcherTest(WatcherCase):
         self.watcher.offer_letters("b" * 32, "192.168.0.5")  # it knows this computer
         time.sleep(0.1)
         self.assertEqual(len(sent), 1)
+
+    def test_who_removed_this_computer_is_noted_and_gets_no_letters(self):
+        self.watcher.introduce = lambda st, pid, where: self.fail("letters would undo the removal")
+        self.reach["beta"] = LAN._replace(answers=False, gone=True)
+
+        def beta():
+            return state.load()["peers"]["b" * 32]
+        self.settle(lambda: beta().get("removed_us") is True)
+        self.assertIs(beta()["knows_us"], False)
+        self.reach["beta"] = LAN  # paired again, perhaps through another member
+        self.settle(lambda: beta()["knows_us"] is True)
+        self.assertNotIn("removed_us", beta())
+
+    def test_a_computer_removed_here_is_told_when_it_asks(self):
+        self.watcher.listen()
+        with state.transaction() as st:
+            state.remove_peer(st, "b" * 32)  # the watcher has not noticed when the question comes
+        answers = []
+        thread = threading.Thread(target=lambda: answers.extend(
+            presence.ask(sender * 32, self.watcher.st["id"], "127.0.0.1", tries=(0.4,)) for sender in "bd"))
+        thread.start()
+        while thread.is_alive():
+            self.watcher.step(0.05)
+        self.assertEqual(answers[0]["t"], "gone")
+        self.assertIsNone(answers[1])  # a stranger
 
     def test_signal_ends_it(self):
         self.watcher.stop(signal.SIGTERM, None)

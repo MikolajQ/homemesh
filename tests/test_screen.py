@@ -297,6 +297,27 @@ with mock.patch("homemesh.desktop.find", return_value={{"WAYLAND_DISPLAY": "w"}}
             screen.Viewer("beta.local", card("b", "beta", 10), "alfa", lambda *a: None, ended.append).run()
         self.assertIn("beta lacks grim", ended[0])
 
+    REFUSED = "import sys; sys.stderr.write('x@beta.local: Permission denied (publickey).\\n'); sys.exit(255)"
+
+    def test_a_refused_key_is_tried_once_more_after_our_letters(self):
+        picture = ("import sys; r = sys.stdin.readline; w = sys.stdout.buffer; r()\n"
+                   "def say(h, p=b''): w.write(b'HOMEMESH-SCREEN ' + h + b'\\n' + p); w.flush()\n"
+                   "say(b'{\"ok\": true}'); r(); say(b'{\"size\": 3, \"width\": 1, \"height\": 1}', b'abc'); r()")
+        for settled, scripts in ((True, [self.REFUSED, picture]), (True, [self.REFUSED, self.REFUSED]),
+                                 (False, [self.REFUSED])):
+            got, commands = [], [[sys.executable, "-c", script] for script in scripts]
+            with mock.patch("homemesh.remote.command", side_effect=commands) as command, \
+                    mock.patch("homemesh.remote.settle", return_value=settled) as settle:
+                viewer = screen.Viewer("beta.local", card("b", "beta", 10), "alfa",
+                                       lambda jpeg, _info: (got.append(jpeg), viewer.stop()), got.append)
+                viewer.run()
+            self.assertEqual((command.call_count, settle.call_count), (len(scripts), 1))
+            if picture in scripts:
+                self.assertEqual(got, [b"abc", None])
+            else:
+                self.assertEqual(len(got), 1)
+                self.assertIn("beta is on, but did not accept this computer's key", got[0])
+
     ASLEEP = ("import sys; r = sys.stdin.readline; w = sys.stdout.buffer; r()\n"
               "def say(h, p=b''): w.write(b'HOMEMESH-SCREEN ' + h + b'\\n' + p); w.flush()\n"
               "say(b'{\"ok\": true}'); r(); say(b'{\"asleep\": true}'); r()\n"

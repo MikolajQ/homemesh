@@ -161,7 +161,9 @@ def resolve(host, port, timeout=1.5):
 # How a paired computer can be reached: how ("lan", "vpn" or None), at which
 # address, whether HomeMesh there answers questions (see presence.py), and
 # which breaks of the local network it knows of (see breaks.py).
-Reach = namedtuple("Reach", "how address answers breaks", defaults=((),))
+# how: "lan", "vpn" or None; answers: HomeMesh there knows this computer;
+# gone: it says that this computer was removed from the group.
+Reach = namedtuple("Reach", "how address answers breaks gone", defaults=((), False))
 NOWHERE = Reach(None, None, False)
 
 
@@ -172,9 +174,13 @@ def reach(peer, me=None, hint=None):
     port, tunnels = peer["port"], [item["addr"] for item in peer.get("vpn") or []]
 
     def ask(address, how, tries=presence.TRIES):
-        pong = presence.ask(me, peer["id"], address, tries, breaks.ages(peer)) if me and ":" not in address else None
-        return None if pong is None else Reach(how if pong.get("ready") is True else None, address, True,
-                                               breaks.sound(pong.get("breaks")))
+        note = presence.ask(me, peer["id"], address, tries, breaks.ages(peer)) if me and ":" not in address else None
+        if note is None:
+            return None
+        how = how if note.get("ready") is True else None
+        if note["t"] == "gone":
+            return Reach(how, address, False, gone=True)
+        return Reach(how, address, True, breaks.sound(note.get("breaks")))
 
     answer = ask(hint, "lan") if hint and is_lan(hint) and hint not in tunnels else None
     if answer:

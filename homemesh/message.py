@@ -40,23 +40,27 @@ def check(text, seconds):
 def send(alias, peer, text, seconds, sender=None, timeout=30):
     """Show a message on a paired computer. Returns (True, locked) or (False, why).
 
-    Blocks for up to `timeout` seconds; call it in a thread from a window.
+    Blocks for up to `timeout` seconds, twice that when the peer refused our
+    key at first (remote.settle); call it in a thread from a window.
     """
     text, seconds = check(text, seconds)
     request = {"text": text, "seconds": seconds}
     if sender:
         request["from"] = sender
-    try:
-        done = subprocess.run(remote.command(alias, "message-serve"),
-                              input=json.dumps(request).encode() + b"\n", capture_output=True,
-                              timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return False, _("{name} did not answer.").format(name=state.shown(peer))
-    except OSError as error:
-        return False, str(error)
-    answer = _answer(done.stdout)
+    for last_try in (False, True):
+        try:
+            done = subprocess.run(remote.command(alias, "message-serve"),
+                                  input=json.dumps(request).encode() + b"\n", capture_output=True,
+                                  timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return False, _("{name} did not answer.").format(name=state.shown(peer))
+        except OSError as error:
+            return False, str(error)
+        answer, stderr = _answer(done.stdout), done.stderr.decode(errors="replace")
+        if answer is not None or last_try or not remote.settle(peer, done.returncode, stderr):
+            break
     if answer is None:
-        return False, remote.explain(peer, done.returncode, done.stderr.decode(errors="replace"))
+        return False, remote.explain(peer, done.returncode, stderr)
     if answer.get("shown"):
         return True, bool(answer.get("locked"))
     if answer.get("error") == "no-desktop":

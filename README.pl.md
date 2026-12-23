@@ -426,7 +426,17 @@ o nim powiedzieć, nie był włączony w tym samym czasie, dostaje od tego
 komputera jego kartę z takim listem jako jeden pakiet UDP (41753/udp). Jeśli
 zna członka, który podpisał, sprawdza podpis i przyjmuje kartę dokładnie tak,
 jakby ten członek mu o niej powiedział. Do tego czasu okno i `homemesh status`
-mówią, że członek jeszcze nie zna tego komputera, i co pomoże.
+mówią, że członek jeszcze nie zna tego komputera, i co pomoże. Komunikat i
+podgląd ekranu po odrzuconym kluczu też wysyłają listy i próbują jeszcze raz.
+Członek, który zna już ten komputer, ale stracił wiersz z jego kluczem, zapisuje
+go od nowa.
+
+**Usunięte komputery**: komputer usunięty z grupy widzi tylko, że jego klucz
+jest odrzucany. Dlatego gdy pyta, czy członek grupy jest włączony, dostaje od
+niego odpowiedź, że został usunięty, a okno i `homemesh status` to pokazują.
+Listów wtedy nie wysyła, bo nie mogą cofać usunięcia. Nic nie znika na nim samo;
+usunięcie tego członka także tutaj odbiera mu dostęp i niczego nie zmienia w
+reszcie grupy.
 
 **Po zalogowaniu**: krótkie zadanie z autostartu (do wyłączenia) uzgadnia grupę
 i montuje komputery oznaczone *Podłączaj po zalogowaniu*, po czym się kończy.
@@ -438,9 +448,9 @@ zdejmuje, gdy komputer wróci; nazwy, które sam nadałeś zakładkom, zostają.
 Włączony komputer jest pytany raz na minutę jednym pakietem UDP pod jego adres
 (41753/udp); nic nie jest rozgłaszane i jego `sshd` nic nie zapisuje w
 dzienniku. Wyłączony jest wyszukiwany co pięć minut, ale po włączeniu widać go
-od razu, bo sam pyta pozostałe. Odpowiedź dostają tylko połączone komputery.
-Komputery z HomeMesh starszym niż 0.5 albo takie, na których nikt się nie
-zalogował, są zamiast tego sprawdzane połączeniem SSH co trzy minuty. Te same
+od razu, bo sam pyta pozostałe. Odpowiedź dostają tylko połączone komputery i te
+usunięte. Komputery z HomeMesh starszym niż 0.5 albo takie, na których nikt się
+nie zalogował, są zamiast tego sprawdzane połączeniem SSH co trzy minuty. Te same
 pakiety pokazują, że sieć lokalna między dwoma komputerami [się
 zrywa](docs/local-network.pl.md); komputery mówią o tym sobie nawzajem.
 

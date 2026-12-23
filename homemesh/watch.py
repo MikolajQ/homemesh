@@ -313,6 +313,14 @@ class Watcher:
         if note and note["t"] == "intro":
             self.desk.offer(note, where, sock)
             return
+        if note:
+            self.refresh()  # this packet may be the first thing since the group changed
+        if note and presence.removed(self.st, note, where[0]):
+            try:
+                sock.sendto(presence.gone(note, system.ssh_listening()), where)
+            except OSError:
+                pass
+            return
         pid = presence.sender(self.st, note, where[0]) if note else None
         if pid not in self.seen:
             return
@@ -412,22 +420,22 @@ class Watcher:
         self.wake()
 
     def collect(self):
-        known = {}
+        told = {}
         try:
             while True:
                 pid, reach = self.results.get_nowait()
                 if pid in self.seen:
                     broke = self.seen[pid].checked(reach, time.monotonic())
                     self.learn(pid, reach.breaks + ((0,) if broke else ()))
-                    if reach.answers:  # only computers that know this one answer
-                        known[pid] = True
+                    if reach.answers or reach.gone:
+                        told[pid] = reach
                     elif reach.how:
                         self.offer_letters(pid, reach.address)
         except Empty:
             pass
-        if any(self.st["peers"].get(pid, {}).get("knows_us") is not True for pid in known):
+        if told and state.note_reached(self.st, told):
             with state.transaction() as st:
-                state.note_known(st, known)
+                state.note_reached(st, told)
             self.refresh()
 
     def offer_letters(self, pid, address):

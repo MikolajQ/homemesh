@@ -33,12 +33,14 @@ CARD_FIELDS = ("id", "name", "user", "home", "userkey", "hostkey", "port", "upda
 # What this computer knows about a peer that is not on its card, and never
 # leaves this computer. "knows_us": True once the peer took our key or answered
 # our question (presence.py), False while it refuses our key: it has not
-# learned about this computer yet (letters.py). "label": the name the person
+# learned about this computer yet (letters.py). "removed_us": True once it
+# said that this computer was removed from the group. "label": the name the person
 # gave it here, shown instead of its own. "may": what the person lets it do
 # here, beyond what the sharing settings allow everyone (share.grants); only
 # what it may not is stored. "lets_us": what it lets this computer do there,
 # as it said when we last synced (sync.py); missing from older versions.
-LOCAL_FIELDS = ("via", "added", "automount", "breaks", "knows_us", "label", "may", "lets_us")
+LOCAL_FIELDS = ("via", "added", "automount", "breaks", "knows_us", "removed_us", "label", "may",
+                "lets_us")
 
 # What a computer may do on another, each turned off by itself: browse and
 # change files, run commands (a terminal), look at the screen, show messages.
@@ -228,7 +230,8 @@ def pairing_apply(st, remote_card, remote_members):
     card = validate_card(remote_card)
     st["removed"].pop(card["id"], None)
     merge(st, [card], {}, via="direct")
-    st["peers"][card["id"]].update(via="direct", knows_us=True)  # the other side has just taken our card
+    st["peers"][card["id"]]["via"] = "direct"
+    note_known(st, {card["id"]: True})  # the other side has just taken our card
     merge(st, remote_members if isinstance(remote_members, list) else [], {}, via=card["id"])
     return card
 
@@ -238,14 +241,35 @@ def note_known(st, known):
     changed = False
     for pid, knows in known.items():
         peer = st["peers"].get(pid)
-        if peer is not None and peer.get("knows_us") is not knows:
+        if peer is None:
+            continue
+        if peer.get("knows_us") is not knows:
             peer["knows_us"] = knows
+            changed = True
+        if knows and peer.pop("removed_us", None):  # back in the group
+            changed = True
+    return changed
+
+
+def note_reached(st, reached):
+    """reached: {peer id: system.Reach}, how the peers just answered. True if
+    that says anything new about who knows this computer."""
+    changed = note_known(st, {pid: True for pid, reach in reached.items() if reach.answers})
+    for pid, reach in reached.items():
+        peer = st["peers"].get(pid)
+        if reach.gone and peer is not None and not (peer.get("removed_us") and peer.get("knows_us") is False):
+            peer.update(knows_us=False, removed_us=True)
             changed = True
     return changed
 
 
 def remove_peer(st, pid):
+    """Remove it from the group. One that removed this computer first only goes
+    from here: this computer is out, and a tombstone of its would take that one
+    out of the group at members that have not heard of it yet."""
     peer = st["peers"].pop(pid, None)
+    if peer and peer.get("removed_us"):
+        return peer
     when = max(time.time(), (peer or {}).get("updated", 0) + 0.001, st["removed"].get(pid, 0))
     st["removed"][pid] = when
     return peer

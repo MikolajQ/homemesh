@@ -194,9 +194,19 @@ def receive(note, address):
     with state.transaction() as st:
         if by not in st["peers"]:  # removed in the meantime
             return None
-        if state.merge(st, [card], {}, via=by):
-            render.apply(st)
-        return note["from"] if note["from"] in st["peers"] else None
+        state.merge(st, [card], {}, via=by)
+        if note["from"] not in st["peers"]:
+            return None
+        # Also for a computer known before: it sends letters when its key is
+        # refused here, so its line in authorized_keys may have got lost.
+        render.apply(st)
+        return note["from"]
+
+
+def removed_text(peer):
+    """For people: a peer says that this computer was removed from the group."""
+    return _("{name} says that this computer was removed from the group, so it does not let it in. To connect "
+             "them again, pair the two again.").format(name=state.shown(peer))
 
 
 def learn_text(st, peer):

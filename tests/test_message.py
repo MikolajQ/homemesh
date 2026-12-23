@@ -7,7 +7,7 @@ from unittest import mock
 
 from support import HomeTestCase, card
 
-from homemesh import message, remote, state
+from homemesh import message, remote, state, system
 
 
 class ServeTest(HomeTestCase):
@@ -73,6 +73,49 @@ class SendTest(HomeTestCase):
         self.assertIn("not reachable: ssh: connect to host", self.send(down)[1])
         nobody = "print('HOMEMESH-MESSAGE {\"error\": \"no-desktop\"}')"
         self.assertEqual(self.send(nobody), (False, "Nobody is logged in to a desktop on beta."))
+
+    REFUSED = "import sys; sys.stderr.write('ania@beta.local: Permission denied (publickey).\\n'); sys.exit(255)"
+    SHOWN = "print('HOMEMESH-MESSAGE {\"shown\": true}')"
+
+    def refused(self, scripts, reach, introduced=None):
+        """send() to a peer that refuses our key: what came of it, who got our letters, what is noted."""
+        with state.transaction() as st:
+            state.merge(st, [self.peer], {}, via="direct")
+        sent = []
+        with mock.patch("homemesh.remote.command", side_effect=[[sys.executable, "-c", s] for s in scripts]), \
+                mock.patch("homemesh.system.reach", return_value=reach), \
+                mock.patch("homemesh.letters.addresses", return_value=["192.0.2.1"]), \
+                mock.patch("homemesh.letters.introduce",
+                           side_effect=lambda st, pid, where: sent.append(pid) or introduced):
+            return message.send("beta.local", self.peer, "Hej", 10), sent, state.load()["peers"]["b" * 32]
+
+    def test_a_refused_key_gets_our_letters_and_another_try(self):
+        silent = system.Reach("vpn", "192.0.2.1", False)
+        result, sent, peer = self.refused([self.REFUSED, self.SHOWN], silent, "192.0.2.1")
+        self.assertEqual((result, sent, peer["knows_us"]), ((True, False), ["b" * 32], True))
+
+    def test_a_refused_key_is_not_called_unreachable(self):
+        silent = system.Reach("vpn", "192.0.2.1", False)
+        (ok, why), sent, peer = self.refused([self.REFUSED], silent)
+        self.assertEqual((ok, sent, peer["knows_us"]), (False, ["b" * 32], False))
+        self.assertTrue(why.startswith("beta is on, but did not accept this computer's key."), why)
+        self.assertIn("if alfa is not in its list", why)
+
+    def test_it_knows_this_computer_and_refuses_all_the_same(self):
+        answers = system.Reach("vpn", "192.0.2.1", True)
+        (ok, why), _sent, peer = self.refused([self.REFUSED, self.REFUSED], answers, "192.0.2.1")
+        self.assertEqual((ok, peer["knows_us"]), (False, True))
+        self.assertIn("knows this computer, but its SSH server did not accept", why)
+
+    def test_this_computer_was_removed_there(self):
+        gone = system.Reach("vpn", "192.0.2.1", False, gone=True)
+        (ok, why), sent, peer = self.refused([self.REFUSED], gone, "192.0.2.1")
+        self.assertEqual((ok, sent, peer["removed_us"]), (False, [], True))  # letters must not undo it
+        self.assertIn("was removed from the group", why)
+
+    def test_a_refusal_of_a_program_there_is_not_ours(self):
+        with mock.patch("homemesh.remote.system.reach", side_effect=AssertionError("not asked for")):
+            self.assertIn("Permission denied", self.send(self.REFUSED.replace("255", "1"))[1])
 
     def test_supported_from_the_card(self):
         self.assertFalse(remote.supported(self.peer))

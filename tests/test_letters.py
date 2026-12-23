@@ -73,6 +73,14 @@ class TakingInTest(LetterCase):
         self.assertIn(f"homemesh:{ALFA}", paths.authorized_keys().read_text())
         self.assertEqual(letters.receive(self.intro(), "192.168.0.7"), ALFA)  # known: just the answer
 
+    def test_a_lost_line_for_a_known_computer_comes_back(self):
+        letters.receive(self.intro(), "192.168.0.7")
+        paths.authorized_keys().write_text("ssh-ed25519 AAAA mine\n")  # something else wrote the file
+        self.assertEqual(letters.receive(self.intro(), "192.168.0.7"), ALFA)
+        lines = paths.authorized_keys().read_text().splitlines()
+        self.assertEqual(lines[0], "ssh-ed25519 AAAA mine")
+        self.assertEqual(sum(f"homemesh:{ALFA}" in line for line in lines), 1)
+
     def test_what_is_not_taken(self):
         note = self.intro()
         odd = [({**note, "to": DELTA}, "192.168.0.7"),  # for another computer
@@ -293,6 +301,14 @@ class SyncTest(LetterCase):
         self.assertEqual(sync.sync_all(), {BETA: None})
         self.assertEqual(introduced, [(BETA, ["127.0.0.9"])])
         self.assertIs(self.peers()[BETA]["knows_us"], True)
+
+    def test_a_computer_that_removed_this_one_gets_no_letters(self):
+        letters.introduce = lambda st, pid, where: self.fail("letters would undo the removal")
+        with state.transaction() as st:
+            state.note_reached(st, {BETA: system.Reach("lan", "127.0.0.9", False, gone=True)})
+        self.answers = [(None, "x@beta.local: Permission denied (publickey).")]
+        sync.sync_all()
+        self.assertIs(self.peers()[BETA]["removed_us"], True)
 
     def test_and_if_that_does_not_help_it_is_noted(self):
         letters.introduce = lambda st, pid, where: None

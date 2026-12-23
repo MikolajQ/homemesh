@@ -7,13 +7,16 @@ other computer's sshd does not log a connection that says nothing.
     ping  {from, to, n, breaks}         are you there?
     pong  {from, to, n, breaks, ready}  yes; ready: its SSH server is running
     bye   {from, to}                    the session there is ending
+    gone  {from, to, n, ready}          you were removed from the group here
 
 `breaks`: how many seconds ago the local network between the two broke, as
 far as the sender knows (see breaks.py). HomeMesh before 0.6 does not send it.
 
-Only paired computers get an answer, so a stranger cannot find out who uses
-HomeMesh. The packets prove nothing and need not: they only decide what a
-bookmark is called. SSH still checks the keys.
+Only paired computers get an answer, and those that were removed: these would
+otherwise see nothing but a refused key, with no idea why. So a stranger
+cannot find out who uses HomeMesh. The packets prove nothing and need not:
+they only decide what a bookmark is called and what the window says about a
+computer. SSH still checks the keys.
 """
 
 import json
@@ -23,9 +26,9 @@ import time
 
 from . import PORT, vpn
 from .state import ID_RE
-from .util import canonical, is_lan
+from .util import can_pair_from, canonical, is_lan
 
-KINDS = ("ping", "pong", "bye", "intro")  # intro: see letters.py
+KINDS = ("ping", "pong", "bye", "gone", "intro")  # intro: see letters.py
 TRIES = (0.4, 0.6, 1.0)  # seconds to wait for an answer before asking again
 
 
@@ -60,14 +63,25 @@ def sender(st, note, address):
     return None
 
 
+def removed(st, note, address):
+    """Does a computer ask that was removed from the group here? Its card, with
+    the VPN addresses, is gone, so any address that may pair will do."""
+    return (note["t"] == "ping" and note["to"] == st["id"] and note["from"] in st["removed"]
+            and note["from"] not in st["peers"] and can_pair_from(address))
+
+
+def gone(note, ready):
+    return message("gone", note["to"], note["from"], n=str(note.get("n"))[:32], ready=bool(ready))
+
+
 def pong(note, ready, breaks=()):
     return message("pong", note["to"], note["from"], n=str(note.get("n"))[:32], ready=bool(ready),
                    breaks=list(breaks))
 
 
 def ask(me, pid, address, tries=TRIES, breaks=()):
-    """The pong of the computer `pid` from `address`. None: no answer, which
-    HomeMesh before 0.5 would not give either."""
+    """The pong of the computer `pid` from `address`, or its "gone". None: no
+    answer, which HomeMesh before 0.5 would not give either."""
     nonce = os.urandom(8).hex()
     question = message("ping", me, pid, n=nonce, breaks=list(breaks))
     try:
@@ -85,7 +99,7 @@ def ask(me, pid, address, tries=TRIES, breaks=()):
                         note = read(sock.recv(4096))
                     except socket.timeout:
                         break
-                    if note and note["t"] == "pong" and note["from"] == pid and note.get("n") == nonce:
+                    if note and note["t"] in ("pong", "gone") and note["from"] == pid and note.get("n") == nonce:
                         return note
     except OSError:
         pass

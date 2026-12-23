@@ -1326,9 +1326,11 @@ class PeerRow(Gtk.ListBoxRow):
         reachable = how in ("lan", "vpn", True)
         # It refuses our key, so opening it would end in a bare SSH error.
         waiting = reachable and self.peer.get("knows_us") is False
+        removed = bool(self.peer.get("removed_us"))
         self.dot.add_css_class("dot-on" if reachable else "dot-off")
         name = state.shown(self.peer)
-        unknown = _("{name} does not know this computer yet.").format(name=name)
+        unknown = letters.removed_text(self.peer) if removed \
+            else _("{name} does not know this computer yet.").format(name=name)
         self.shell_button.set_sensitive(reachable and not waiting)
         # What it does not let this computer do there (it says so when we sync).
         no_files = not state.lets_us(self.peer, "files")
@@ -1339,6 +1341,8 @@ class PeerRow(Gtk.ListBoxRow):
         self.automount.set_visible(not no_files)
         if not remote.supported(self.peer):
             why = remote.older_text(self.peer)
+        elif removed:
+            why = unknown
         elif not reachable:
             why = _("{name} is not reachable now.").format(name=name)
         elif waiting:
@@ -1358,6 +1362,8 @@ class PeerRow(Gtk.ListBoxRow):
         self.screen_item.set_tooltip_text(why)
         if how == "checking":
             status = _("checking…")
+        elif removed:
+            status = _("removed this computer from the group")
         elif waiting:
             status = _("does not know this computer yet")
         elif how and breaks.breaking(self.peer):
@@ -1740,6 +1746,15 @@ class MainWindow(Gtk.ApplicationWindow):
                  _("This desktop asks once: choose the screen and allow it, with “Remember” on. While "
                    "someone looks, a notification here says who."),
                  None if self.granting else _("Allow…"), self.grant_screen)
+        elif self.removed_by():
+            _pid, peer = self.removed_by()[0]
+            hint("problem", "computer-symbolic",
+                 _("{name} removed this computer from the group").format(name=state.shown(peer)),
+                 _("So it does not let this computer in. To connect them again, invite it, or open HomeMesh on "
+                   "{name} and click “Connect” next to {this} there. If it was on purpose, remove {name} from the "
+                   "group here, too (⋮): until then it can still open this computer.").format(
+                     name=state.shown(peer), this=name),
+                 _("Invite…"), self.show_invite)
         elif self.unknown_to():
             peer = self.unknown_to()[0]
             hint("step", "computer-symbolic", _("{name} does not know this computer yet").format(name=state.shown(peer)),
@@ -1766,8 +1781,14 @@ class MainWindow(Gtk.ApplicationWindow):
     def unknown_to(self):
         """Computers that are on but refuse our key: they have not learned about this one yet."""
         return sorted((peer for pid, peer in self.st["peers"].items()
-                       if peer.get("knows_us") is False and self.online.get(pid) in ("lan", "vpn")),
+                       if peer.get("knows_us") is False and not peer.get("removed_us")
+                       and self.online.get(pid) in ("lan", "vpn")),
                       key=lambda peer: state.shown(peer).casefold())
+
+    def removed_by(self):
+        """[(id, computer)] of those that say this computer was removed from the group."""
+        return sorted(((pid, peer) for pid, peer in self.st["peers"].items() if peer.get("removed_us")),
+                      key=lambda item: state.shown(item[1]).casefold())
 
     def breaking(self):
         """The computers to which the local network keeps breaking."""
@@ -1807,10 +1828,9 @@ class MainWindow(Gtk.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _online_checked(self, result):
-        known = {pid: True for pid, reach in result.items() if reach.answers}  # only who knows us answers
-        if any(self.st["peers"].get(pid, {}).get("knows_us") is False for pid in known):
+        if state.note_reached(self.st, result):
             with state.transaction() as st:
-                state.note_known(st, known)
+                state.note_reached(st, result)
             self.st = state.load()
             self.rebuild_peers()
         seen = {e["id"] for e in self.nearby}
@@ -2281,8 +2301,10 @@ class MainWindow(Gtk.ApplicationWindow):
             self.toast(_("Removed {name} from the group.").format(name=state.shown(peer)))
             self.sync_now(quiet=True)
         confirm(self, _("Remove {name} from the group?").format(name=state.shown(peer)),
-                _("{name} loses access to this computer, and the other computers in the group "
-                  "learn about it the next time they sync.").format(name=state.shown(peer)),
+                (_("{name} loses access to this computer. Nothing changes on the other computers: this one was "
+                   "removed from the group there.") if peer.get("removed_us") else
+                 _("{name} loses access to this computer, and the other computers in the group "
+                   "learn about it the next time they sync.")).format(name=state.shown(peer)),
                 _("Remove"), remove)
 
     # --------------------------------------------------------------- demo
@@ -2304,6 +2326,9 @@ class MainWindow(Gtk.ApplicationWindow):
         self.st["peers"] = peers
         if self.demo == "waiting":  # the workshop is on, but has not learned about this computer yet
             peers["2" * 32]["knows_us"] = False
+            self.online["2" * 32] = "lan"
+        if self.demo == "removed":
+            peers["2" * 32].update(knows_us=False, removed_us=True)
             self.online["2" * 32] = "lan"
         if self.demo == "breaks":
             for peer in peers.values():
@@ -2442,6 +2467,8 @@ def run(argv):
         options["demo"] = options["demo"] and "breaks"
     if "--waiting" in argv:
         options["demo"] = options["demo"] and "waiting"
+    if "--removed" in argv:
+        options["demo"] = options["demo"] and "removed"
     if "--screenshot" in argv:
         options["screenshot"] = argv[argv.index("--screenshot") + 1]
     links = [arg for arg in argv if invite.is_link(arg)][:1]

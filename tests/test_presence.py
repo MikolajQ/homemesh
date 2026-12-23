@@ -36,6 +36,20 @@ class PacketTest(HomeTestCase):
         self.assertIsNone(who(self.packet(sender="c" * 32)))
         self.assertIsNone(who(self.packet(receiver="d" * 32)))
 
+    def test_a_removed_computer_is_told_so(self):
+        def told(address="192.168.0.5", **more):
+            return presence.removed(self.st, presence.read(self.packet(**more)), address)
+        self.assertFalse(told())  # in the group
+        self.assertFalse(told(sender="c" * 32))  # a stranger
+        state.remove_peer(self.st, "b" * 32)
+        self.assertTrue(told())
+        self.assertTrue(told("100.64.0.7"))  # through Tailscale: its card is gone, so any such address
+        self.assertFalse(told("8.8.8.8"))
+        self.assertFalse(told(receiver="d" * 32))
+        self.assertFalse(told(kind="bye"))
+        state.pairing_apply(self.st, card("b", "beta", 20), [])
+        self.assertFalse(told())  # back
+
     def test_garbage_is_ignored(self):
         for junk in (b"", b"x", b"[]", b"\xff\xfe", b'{"app":"homemesh","t":"announce"}',
                      b'{"app":"homemesh","t":"ping","from":"zz","to":1}', self.packet(sender="B" * 32)):
@@ -115,6 +129,15 @@ class AskTest(HomeTestCase):
         self.assertEqual(system.reach(peer, "a" * 32), system.Reach("lan", "127.0.0.1", True, ()))
         self.answering(lambda note: presence.pong(note, False))  # on, but not sharing
         self.assertEqual(system.reach(peer, "a" * 32).how, None)
+
+    def test_a_computer_that_removed_this_one(self):
+        peer = {**card("b", "beta", 10), "address": "127.0.0.1"}
+        self.answering(lambda note: presence.gone(note, True))
+        self.assertEqual(system.reach(peer, "a" * 32), system.Reach("lan", "127.0.0.1", False, gone=True))
+        self.answering(lambda note: presence.gone(note, False))  # on, but not sharing
+        self.assertEqual(system.reach(peer, "a" * 32), system.Reach(None, "127.0.0.1", False, gone=True))
+        self.answering(lambda note: presence.gone({**note, "n": "stale"}, True))
+        self.assertIsNone(self.ask())
 
     def test_a_vpn_this_computer_is_not_in_is_not_tried(self):
         tried = []

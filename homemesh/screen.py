@@ -536,6 +536,10 @@ class ViewError(Exception):
     pass
 
 
+class KeyRefused(ViewError):
+    """That computer did not take our key: (exit code, stderr) of ssh."""
+
+
 class Viewer:
     """The watching side, in a thread: shows pictures through `on_picture`.
 
@@ -576,6 +580,8 @@ class Viewer:
         error = None
         try:
             self._run()
+        except KeyRefused as refusal:
+            error = remote.explain(self.peer, *refusal.args)
         except ViewError as problem:
             error = str(problem)
         except (OSError, ValueError) as problem:
@@ -605,11 +611,21 @@ class Viewer:
             except (OSError, ValueError, AttributeError):
                 pass
 
-    def _run(self):
+    def _connect(self):
+        """Start it there. Returns its first answer."""
         self.process = subprocess.Popen(remote.command(self.alias, "screen-serve"), stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self._ask({"from": self.sender} if self.sender else {})
-        hello = self._header(first=True)
+        return self._header(first=True)
+
+    def _run(self):
+        try:
+            hello = self._connect()
+        except KeyRefused as refusal:
+            if self.stopped or not remote.settle(self.peer, *refusal.args) or self.stopped:
+                raise
+            self._close()
+            hello = self._connect()
         if hello.get("error"):
             raise ViewError(self._refusal(hello))
         while not self.stopped:
@@ -652,13 +668,13 @@ class Viewer:
             self.process.stdin.write(json.dumps(request).encode() + b"\n")
             self.process.stdin.flush()
         except (BrokenPipeError, ValueError):
-            raise ViewError(self._ended())
+            raise self._ended()
 
     def _header(self, first=False):
         while True:
             line = self.process.stdout.readline(MAX_LINE)
             if not line:
-                raise ViewError(self._ended())
+                raise self._ended()
             if line.startswith(MARK):
                 try:
                     header = json.loads(line[len(MARK):])
@@ -673,12 +689,13 @@ class Viewer:
     def _read(self, size):
         data = self.process.stdout.read(size)
         if len(data) != size:
-            raise ViewError(self._ended())
+            raise self._ended()
         return data
 
     def _ended(self):
+        """The error to raise when the connection is over."""
         if self.stopped:
-            return None
+            return ViewError()
         process = self.process
         try:
             code = process.wait(5)
@@ -686,7 +703,9 @@ class Viewer:
             process.terminate()
             code = process.wait()
         stderr = process.stderr.read().decode(errors="replace") if process.stderr else ""
-        return remote.explain(self.peer, code, stderr)
+        if remote.refused(code, stderr):
+            return KeyRefused(code, stderr)
+        return ViewError(remote.explain(self.peer, code, stderr))
 
     def _refusal(self, answer):
         name = state.shown(self.peer)

@@ -83,10 +83,9 @@ def cmd_status(args):
         return 0
     print(_("Paired computers:"))
     online = system.reachable(peers, st["id"])
-    known = {pid: True for pid, reach in online.items() if reach.answers}  # only who knows us answers
-    if any(peers[pid].get("knows_us") is not True for pid in known):
+    if state.note_reached(st, online):
         with state.transaction() as fresh:
-            state.note_known(fresh, known)
+            state.note_reached(fresh, online)
     names = render.aliases(st)
     in_order = sorted(peers.items(), key=lambda kv: state.shown(kv[1]).casefold())
     for pid, peer in in_order:
@@ -95,12 +94,18 @@ def cmd_status(args):
             status = _("through VPN, as the local network keeps breaking")
         if online[pid].how and not online[pid].answers and peer.get("knows_us") is False:
             status = _("does not know this computer yet")
+        if peer.get("removed_us"):
+            status = _("removed this computer from the group")
         print(f"  {state.shown(peer):<16} {peer['user']}@{names[pid]:<24} {status:<12} {via_text(st, peer)}")
     limits = share.limits_text(st)
     if limits:
         print("  " + _("Limited: {list}").format(list=limits))
     for pid, peer in in_order:
-        if peer.get("knows_us") is False and not online[pid].answers:
+        if peer.get("removed_us"):
+            print("  ! " + letters.removed_text(peer))
+            print("    " + _("Run “homemesh pair --wait” on {name}, then “homemesh pair {name}” here. If it was on "
+                             "purpose, remove it here, too: homemesh remove {name}").format(name=peer["name"]))
+        elif peer.get("knows_us") is False and not online[pid].answers:
             print("  ! " + _("{name} does not know this computer yet.").format(name=state.shown(peer)) + " "
                   + letters.learn_text(st, peer))
             print("    " + _("Or pair the two directly: “homemesh pair --wait” on {name}, then “homemesh pair "
@@ -458,8 +463,11 @@ def cmd_remove(args):
             return 1
         state.remove_peer(st, pid)
         render.apply(st)
-    print(_("Removed {name}. The other computers will learn about it the next time they sync.")
-          .format(name=state.shown(peer)))
+    if peer.get("removed_us"):
+        print(_("Removed {name}: it has no access to this computer any more.").format(name=state.shown(peer)))
+    else:
+        print(_("Removed {name}. The other computers will learn about it the next time they sync.")
+              .format(name=state.shown(peer)))
     sync.sync_all()
     return 0
 
@@ -469,7 +477,9 @@ def cmd_sync(args):
     st = state.load()
     for pid, error in report.items():
         name = st["peers"].get(pid, {}).get("name", pid[:8])
-        if sync.refused(error):
+        if sync.refused(error) and st["peers"].get(pid, {}).get("removed_us"):
+            error = _("removed this computer from the group (see homemesh status)")
+        elif sync.refused(error):
             error = _("does not know this computer yet (see homemesh status)")
         print(f"  {'✓' if error is None else '✗'} {name}" + (f": {error}" if error else ""))
     return 0

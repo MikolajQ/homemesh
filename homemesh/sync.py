@@ -79,6 +79,14 @@ def _take_in(pid, answer):
     return changed
 
 
+def introduced(st, pid):
+    """The peer refused our key: show it our letters. True if it knows this
+    computer now, so that asking it again makes sense. Not when it said that
+    this computer was removed: letters must not undo that."""
+    peer = st["peers"].get(pid)
+    return bool(peer and not peer.get("removed_us") and letters.introduce(st, pid, letters.addresses(peer)))
+
+
 def _talk(st, pid, alias, payload):
     """One exchange, with a letter for the peer; if it refuses our key, our
     letters first and then once more. Returns (answer, error)."""
@@ -88,7 +96,7 @@ def _talk(st, pid, alias, payload):
     if letter:
         payload["letter"] = letter
     answer, error = exchange(alias, payload)
-    if refused(error) and letters.introduce(st, pid, letters.addresses(peer)):
+    if refused(error) and introduced(st, pid):
         answer, error = exchange(alias, payload)
     return answer, error
 

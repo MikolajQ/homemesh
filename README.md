@@ -423,7 +423,16 @@ computer's card with such a letter as one UDP packet (41753/udp) from the
 computer itself. If it knows the member that signed, it checks the signature
 and takes the card in, exactly as if that member had told it. Until then the
 window and `homemesh status` say that the member does not know this computer
-yet, and what helps.
+yet, and what helps. A message or a look at the screen that meets a refused key
+sends the letters, too, and tries once more. A member that knows the computer
+already, but has lost the line with its key, writes it again.
+
+**Removed computers**: a computer that was removed from the group sees only
+that its key is refused. So when it asks whether a member is on, that member
+answers that it was removed, and the window and `homemesh status` say so. Its
+letters are not sent then: they must not undo a removal. Nothing is deleted on
+it by itself; removing the member there, too, ends that member's access and
+changes nothing for the rest of the group.
 
 **At login**: a short task (XDG autostart, can be turned off) catches up with
 the group and mounts the computers marked *Connect at login*, then exits.
@@ -435,7 +444,7 @@ away again; names you gave the bookmarks stay. A computer that is on is asked
 once a minute with a single UDP packet to its own address (41753/udp); nothing
 is broadcast, and nothing is logged by its `sshd`. One that is off is looked up
 every five minutes, but is noticed at once when it starts, because it asks the
-others. Only paired computers get answers. Computers with HomeMesh older than
+others. Only paired computers get answers, and removed ones. Computers with HomeMesh older than
 0.5, or with nobody logged in, are checked with an SSH connection every three
 minutes instead. The same packets show when the local network between two
 computers [keeps breaking](docs/local-network.md); the two tell each other.
