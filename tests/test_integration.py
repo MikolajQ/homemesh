@@ -490,6 +490,23 @@ class InvitationTest(unittest.TestCase):
         self.assertIn("no longer valid", again.stdout)
         self.assertNotIn("delta", alfa.peers())
 
+        # beta removed alfa, which has noticed: an invitation brings the two together again.
+        beta.run("remove", "alfa")
+        self.assertNotIn(f"homemesh:{alfa.state()['id']}", beta.authorized())
+        subprocess.run([sys.executable, "-c", "from homemesh import state, system\n"
+                        "with state.transaction() as st:\n"
+                        "    pid = state.find_peer(st, 'beta')[0]\n"
+                        "    state.note_reached(st, {pid: system.Reach('lan', '127.0.0.1', False, gone=True)})"],
+                       env=alfa.env, check=True)
+        self.assertIn("removed this computer from the group", alfa.run("status").stdout)
+        link = self.invite()
+        alfa.run("watch")  # what the invitation starts, too, outside of tests: it wakes the one that runs
+        joined = self.join(beta, link, port)
+        self.assertEqual(joined.returncode, 0, joined.stdout + joined.stderr)
+        self.assertIn(f"homemesh:{alfa.state()['id']}", beta.authorized())
+        self.assertNotIn("removed_us", alfa.peers()["beta"])
+        self.assertNotIn("removed this computer", alfa.run("status").stdout)
+
         # Cancelled: it works no more.
         link = self.invite()
         self.assertIn("cancelled", alfa.run("invite", "--cancel").stdout)

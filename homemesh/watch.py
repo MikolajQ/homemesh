@@ -586,7 +586,8 @@ def _holder():
 
 
 def _lock():
-    """The lock of the only watcher; an older build of it has to go. None: one runs already."""
+    """The lock of the only watcher; an older build of it has to go. None: one runs already,
+    and has been woken to look at what has changed, such as a new invitation."""
     paths.config_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = open(paths.watch_lock(), "a+")
     deadline = time.monotonic() + 5
@@ -597,6 +598,8 @@ def _lock():
         except BlockingIOError:
             holder = _holder()
             if holder and holder[1] == build() or time.monotonic() > deadline:
+                if holder and holder[1] == build():
+                    _signal(holder[0], signal.SIGUSR1)
                 lock.close()
                 return None
             if holder:
@@ -608,11 +611,15 @@ def _lock():
     return lock
 
 
-def _end(pid):
+def _signal(pid, number):
     try:
-        os.kill(pid, signal.SIGTERM)
+        os.kill(pid, number)
     except OSError:
         pass
+
+
+def _end(pid):
+    _signal(pid, signal.SIGTERM)
 
 
 def _session():
@@ -648,6 +655,8 @@ def run():
     if session is None and not os.environ.get("HOMEMESH_HOME"):
         print("homemesh: no desktop session to watch", file=sys.stderr)
         return 1
+    # Another start of it wakes this one (_lock): Watcher.run has signals end its sleep.
+    signal.signal(signal.SIGUSR1, lambda *_args: None)
     lock = _lock()
     if lock is None:
         return 0
@@ -667,7 +676,7 @@ def joined_text(name):
 
 
 def start(st):
-    """Start the watcher unless it runs (it finds that out itself) or has nothing to do."""
+    """Start the watcher unless it has nothing to do. One that runs already is woken instead."""
     if not (st["peers"] and st.get("login", True) or invite.current(st)) or os.environ.get("HOMEMESH_HOME"):
         return
     if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
