@@ -1,7 +1,7 @@
 # Maintainer: MikolajQ
 
 pkgname=homemesh
-pkgver=0.16.0
+pkgver=0.17.0
 pkgrel=1
 pkgdesc='Open the home folders of your other computers in any file manager; pair them with a code'
 arch=('any')
@@ -27,7 +27,7 @@ sha256sums=('15196c79d48db48cb4292074ee0bc39f2bf5c4fca372fc17d79bb50e9f3e4f4a')
 
 check() {
   cd "$pkgname-$pkgver"
-  # The full suite (make test: 318 tests, real sshd instances) runs before
+  # The full suite (make test: 331 tests, real sshd instances) runs before
   # every release. Here only whether this system's Python loads every
   # module and the helpers parse: a fraction of a second. The window needs
   # a display, so it is checked by compileall in package() alone.

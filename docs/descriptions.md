@@ -129,7 +129,7 @@ bookmarks and KDE's places and ends with the Wayland or X11 display. A root
 helper behind polkit configures sshd (keys only), the firewall and mDNS, and
 installs missing packages. An invitation carries a random 128-bit key;
 instead of the code, both sides prove they know it with an HMAC over the
-whole exchange, so the key never travels. 318 tests, including simulated
+whole exchange, so the key never travels. 331 tests, including simulated
 computers with private sshd instances.
 
 ### Keywords
@@ -260,7 +260,7 @@ utrzymuje dopiski „(off)” w zakładkach GTK i miejscach KDE i kończy się r
 Waylandem albo X11. Pomocnik z uprawnieniami roota za polkit ustawia sshd
 (tylko klucze), zaporę i mDNS oraz instaluje brakujące pakiety. Zaproszenie
 niesie losowy klucz 128-bitowy; zamiast kodu obie strony udowadniają, że go
-znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 318 testów, w
+znają, HMAC-iem z całej wymiany, więc klucz nigdy nie podróżuje. 331 testów, w
 tym symulowane komputery z prywatnymi instancjami sshd.
 
 ### Słowa kluczowe

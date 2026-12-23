@@ -477,7 +477,7 @@ computers [keeps breaking](docs/local-network.md); the two tell each other.
 
 ## Status
 
-Version 0.16: young. It has been tried between Arch-based computers with GNOME,
+Version 0.17: young. It has been tried between Arch-based computers with GNOME,
 KDE Plasma and LXQt. Marking the computers that are off has been tried with
 pcmanfm-qt; Dolphin's side, installing packages outside Arch and the systems
 without systemd (OpenRC, runit, s6, dinit) are written but not yet tested for
@@ -513,7 +513,7 @@ an answer, the settings go and Tailscale stays. Replacing `homemesh` with
 
 ## Development
 
-    make test                            # 318 tests, before a release; the integration tests run private sshd instances
+    make test                            # 331 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 
