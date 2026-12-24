@@ -23,7 +23,7 @@ optdepends=('gvfs: open the computers in Nautilus, Nemo, Thunar and Caja'
 options=('!strip' '!debug')
 install=$pkgname.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('f43f6a36f5ca5f5c979fdea7f06a44bd0e6f50bf9dd55757c40ae2b6f4ecb264')
+sha256sums=('2f4cf2c80f037b846480bae96e8ad9dfe61a99f411ee3c9a769ecd8330817a01')
 
 check() {
   cd "$pkgname-$pkgver"
