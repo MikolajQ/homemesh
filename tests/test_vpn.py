@@ -1,13 +1,14 @@
 """Away from home: VPN addresses on cards, keys, SSH fallback and the route check."""
 
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import time
 import unittest
 
-from support import ROOT, HomeTestCase, before_release, card
+from support import ROOT, HomeTestCase, LibSSH, before_release, card
 
 from homemesh import netroute, paths, render, state, vpn
 
@@ -107,16 +108,53 @@ class RenderTest(HomeTestCase):
             state.merge(st, [peer, card("c", "gamma", 10)], {}, via="direct")
             render.apply(st)
         config = paths.ssh_config().read_text()
-        match = f'Match originalhost beta.local exec "{paths.route_command()} --vpn 100.101.102.103 beta.local 22"\n' \
+        match = f'Match host beta.local exec "{paths.route_command()} --vpn 100.101.102.103 beta.local 22"\n' \
                 "    HostName 100.101.102.103\n    AddressFamily any\n"
         self.assertIn(match, config)
         self.assertLess(config.index(match), config.index("Host beta.local"))
-        self.assertNotIn("Match originalhost gamma.local", config)
+        self.assertNotIn("Match host gamma.local", config)
         keys = paths.authorized_keys().read_text().splitlines()
         beta = next(line for line in keys if "homemesh:" + "b" * 32 in line)
         gamma = next(line for line in keys if "homemesh:" + "c" * 32 in line)
         self.assertIn(",127.0.0.0/8,100.101.102.103\",restrict", beta)
         self.assertNotIn("100.101.102.103", gamma)
+
+    def away(self, **more):
+        """beta, whose local address does not answer; what connects to it takes the VPN."""
+        with listening_port() as server:
+            port = server.getsockname()[1]
+        peer = dict(card("b", "beta", 10), address="127.0.0.1", port=port,
+                    vpn=[{"addr": "127.0.0.2", "kind": "Tailscale"}], **more)
+        with state.transaction() as st:
+            state.merge(st, [peer], {}, via="direct")
+            render.apply(st)
+        return port
+
+    @unittest.skipUnless(shutil.which("ssh"), "needs OpenSSH")
+    def test_openssh_takes_the_vpn(self):
+        port = self.away()
+        out = subprocess.run(["ssh", "-G", "-F", str(paths.ssh_config()), "beta.local"],
+                             capture_output=True, text=True, check=True).stdout.splitlines()
+        for line in ("hostname 127.0.0.2", f"port {port}", "user ania", f"hostkeyalias homemesh-{'b' * 32}",
+                     f"identityfile {paths.identity()}", "connecttimeout 5", "stricthostkeychecking true"):
+            self.assertIn(line, out)
+        self.assertEqual(sum(line.startswith("identityfile ") for line in out), 1)
+
+    @unittest.skipUnless(LibSSH.available(), "needs libssh")
+    def test_dolphin_takes_the_vpn(self):
+        port = self.away()
+        session = LibSSH("beta.local", paths.ssh_config())
+        self.addCleanup(session.close)
+        self.assertEqual(session.option(LibSSH.HOST), "127.0.0.2")
+        self.assertEqual(session.option(LibSSH.USER), "ania")
+        self.assertEqual(session.option(LibSSH.IDENTITY), str(paths.identity()))
+        self.assertEqual(session.port(), port)
+
+    def test_known_hosts_has_the_addresses_ssh_connects_to(self):
+        port = self.away()
+        names = paths.known_hosts().read_text().split(" ")[0].split(",")
+        plain = ["beta.local", "127.0.0.1", "127.0.0.2"]
+        self.assertEqual(names, [f"homemesh-{'b' * 32}", *plain, *(f"[{name}]:{port}" for name in plain)])
 
 
 def listening_port():

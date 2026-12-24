@@ -43,24 +43,7 @@ def ssh_config_text(st, names):
     for pid, peer in sorted(st["peers"].items(), key=lambda kv: names[kv[0]]):
         local = peer.get("address") or peer["name"] + ".local"
         tunnels = peer.get("vpn") or []
-        if tunnels:
-            # Away from home: when the computer does not answer on the local
-            # network, use its VPN address, if this computer is in that VPN.
-            # This block comes first because SSH keeps the first value it
-            # finds for each option.
-            through = tunnels[0]["addr"]
-            test = f'exec "{paths.route_command()} --vpn {through} {local} {peer["port"]}"'
-            if breaks.breaking(peer):  # the other way round: the VPN if it works
-                test = f'exec "{paths.route_command()} --any {through} {peer["port"]}"'
-            lines += [
-                f"Match originalhost {names[pid]} {test}",
-                f"    HostName {through}",
-                "    AddressFamily any",
-                "",
-            ]
-        lines += [
-            f"Host {names[pid]}",
-            f"    HostName {local}",
+        common = [
             f"    Port {peer['port']}",
             f"    User {peer['user']}",
             f"    HostKeyAlias homemesh-{pid}",
@@ -69,6 +52,32 @@ def ssh_config_text(st, names):
             "    UpdateHostKeys no",
             f'    IdentityFile "{paths.identity()}"',
             "    IdentitiesOnly yes",
+        ]
+        if tunnels:
+            # Away from home: when the computer does not answer on the local
+            # network, use its VPN address, if this computer is in that VPN.
+            # This block comes first because SSH keeps the first value it
+            # finds for each option.
+            #
+            # Dolphin reads this file with libssh, which skips a block with
+            # "Match originalhost" and, once HostName is set, compares the
+            # "Host" lines below with that address. Hence "Match host", and
+            # everything the connection needs in this block, too.
+            through = tunnels[0]["addr"]
+            test = f'exec "{paths.route_command()} --vpn {through} {local} {peer["port"]}"'
+            if breaks.breaking(peer):  # the other way round: the VPN if it works
+                test = f'exec "{paths.route_command()} --any {through} {peer["port"]}"'
+            lines += [
+                f"Match host {names[pid]} {test}",
+                f"    HostName {through}",
+                "    AddressFamily any",
+                *common,
+                "",
+            ]
+        lines += [
+            f"Host {names[pid]}",
+            f"    HostName {local}",
+            *common,
             # Peers are reached over IPv4: link-local IPv6 from mDNS lacks
             # the interface and fails to connect.
             "    AddressFamily inet",
@@ -82,14 +91,17 @@ def ssh_config_text(st, names):
 
 
 def known_hosts_text(st, names):
-    # OpenSSH looks keys up by HostKeyAlias. The plain names are for other
-    # SFTP clients (Dolphin) that read the same file by host name.
+    # OpenSSH looks keys up by HostKeyAlias. The plain names and addresses are
+    # for libssh (Dolphin), which has no HostKeyAlias and looks for the
+    # HostName it connects to, as [name]:port where the port is not 22.
     lines = []
     for pid, peer in sorted(st["peers"].items()):
-        hosts = [f"homemesh-{pid}", names[pid]]
-        if names[pid] != f"{peer['name']}.local":
-            hosts.append(f"{peer['name']}.local")
-        lines.append(f"{','.join(hosts)} {peer['hostkey']}")
+        hosts = [names[pid], f"{peer['name']}.local", peer.get("address")]
+        hosts += [item["addr"] for item in (peer.get("vpn") or [])[:1]]  # the one in ssh_config
+        hosts = [host for host in dict.fromkeys(hosts) if host]
+        if peer["port"] != 22:
+            hosts += [f"[{host}]:{peer['port']}" for host in hosts]
+        lines.append(f"{','.join([f'homemesh-{pid}', *hosts])} {peer['hostkey']}")
     return "".join(line + "\n" for line in lines)
 
 

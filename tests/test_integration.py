@@ -17,7 +17,7 @@ import time
 import unittest
 from pathlib import Path
 
-from support import ROOT, before_release, make_host_key
+from support import ROOT, LibSSH, before_release, make_host_key
 
 SSHD = "/usr/bin/sshd" if os.path.exists("/usr/bin/sshd") else "/usr/sbin/sshd"
 
@@ -234,6 +234,10 @@ class AwayTest(unittest.TestCase):
         self.assertNotIn("✗", report.stdout, report.stdout + report.stderr)
         status = self.alfa.run("status")
         self.assertIn("through VPN", status.stdout)
+        if LibSSH.available():  # Dolphin
+            session = LibSSH("beta.local", self.alfa.home / ".config/homemesh/ssh_config")
+            self.addCleanup(session.close)
+            session.log_in()
         # The VPN is down on beta, such as right after it starts. Beta syncs
         # all the same, and its key must still be accepted from there.
         self.beta.env["HOMEMESH_TEST_VPN"] = ""

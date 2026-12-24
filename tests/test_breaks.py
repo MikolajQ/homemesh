@@ -150,8 +150,8 @@ class WatchTest(WatcherCase):
             self.settle(lambda: seen.reach == reach and not seen.busy)
 
     def test_after_two_breaks_the_vpn_comes_first(self):
-        usual = f'Match originalhost beta.local exec "{paths.route_command()} --vpn 100.64.0.7 beta.local 22"\n'
-        first = f'Match originalhost beta.local exec "{paths.route_command()} --any 100.64.0.7 22"\n'
+        usual = f'Match host beta.local exec "{paths.route_command()} --vpn 100.64.0.7 beta.local 22"\n'
+        first = f'Match host beta.local exec "{paths.route_command()} --any 100.64.0.7 22"\n'
         self.watcher.step(0)
         self.break_once()
         self.assertIn(usual, self.config())
@@ -159,7 +159,7 @@ class WatchTest(WatcherCase):
         self.break_once()
         self.settle(lambda: first in self.config())
         self.assertNotIn(usual, self.config())
-        self.assertIn("Match originalhost gamma.local exec", self.config())
+        self.assertIn("Match host gamma.local exec", self.config())
         self.assertEqual(state.load()["roamed"], 12)
         with state.transaction() as st:  # three days later
             peer = st["peers"]["b" * 32]

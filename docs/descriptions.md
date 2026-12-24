@@ -119,7 +119,7 @@ each other what they grant whenever they sync; host keys are pinned with
 `HostKeyAlias`. Members gossip their
 cards (keys, home folder, VPN addresses) over `ssh … homemesh sync-serve`,
 with newest-wins merging and dated tombstones. Away from home, a
-`Match originalhost … !exec` block falls back to the VPN address when a
+`Match host … exec` block falls back to the VPN address when a
 quick local check fails (about 40 ms at home; away it gives up after about
 a second). Where the local network broke twice in three days (the peer
 answers only through the VPN, then locally again), the VPN is tried first.
@@ -250,7 +250,7 @@ przy każdym uzgadnianiu, na co pozwalają; klucze hostów są przypięte przez
 `HostKeyAlias`. Członkowie wymieniają się kartami (klucze, katalog domowy,
 adresy VPN) przez `ssh … homemesh sync-serve`; wygrywa nowsza karta, a
 usunięcia zostawiają datowane ślady. Poza domem blok
-`Match originalhost … !exec` przełącza na adres VPN, gdy szybkie sprawdzenie
+`Match host … exec` przełącza na adres VPN, gdy szybkie sprawdzenie
 sieci lokalnej się nie powiedzie (w domu około 40 ms; poza domem rezygnuje po
 mniej więcej sekundzie). Gdy sieć lokalna zerwała się dwa razy w ciągu trzech
 dni (komputer odpowiada tylko przez VPN, a potem znowu lokalnie), SSH próbuje
