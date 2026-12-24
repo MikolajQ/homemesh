@@ -519,7 +519,7 @@ ustawienia znikają, a Tailscale zostaje. Zamiana `homemesh` na `homemesh-git`
 
 ## Dla programistów
 
-    make test                            # 331 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
+    make test                            # 334 testów, przed wydaniem; integracyjne uruchamiają prywatne instancje sshd
     packaging/arch/build-local.sh        # pakiet z drzewa roboczego
     homemesh --demo --screenshot x.png   # okno z wymyślonymi komputerami
 

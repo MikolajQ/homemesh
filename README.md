@@ -513,7 +513,7 @@ an answer, the settings go and Tailscale stays. Replacing `homemesh` with
 
 ## Development
 
-    make test                            # 331 tests, before a release; the integration tests run private sshd instances
+    make test                            # 334 tests, before a release; the integration tests run private sshd instances
     packaging/arch/build-local.sh        # package the working tree
     homemesh --demo --screenshot x.png   # render the window with made-up computers
 
