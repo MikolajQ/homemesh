@@ -30,6 +30,7 @@ from .util import username
 PLACES = ("/usr/bin/tailscale", "/usr/local/bin/tailscale")
 URL_RE = re.compile(r"https://[^\s\"']+")
 ADDRESS_WAIT = 8
+SIGN_UP = "https://github.com/signup"  # an account for logging in, for those who have none
 
 
 def cli():

@@ -403,6 +403,7 @@ class AwayDialog(Dialog):
                 label(_("Do the same on each of your computers and log in with the same account. "
                         "While they are at home, they exchange their VPN addresses by themselves."),
                       wrap=True),
+                self._no_account(),
                 label(_("Already using NetBird, ZeroTier, Yggdrasil, Nebula or WireGuard? HomeMesh "
                         "finds them by itself; there is nothing to set up."), "dim", "small",
                       wrap=True),
@@ -414,8 +415,9 @@ class AwayDialog(Dialog):
         self.work_text = label("", wrap=True, xalign=0.5)
         self.again = button(_("Open the page again"), lambda: self.url and self._open(self.url))
         self.again.set_halign(Gtk.Align.CENTER)
-        self.stack.add_named(page(spinner, self.work_title, self.work_text, self.again, margin=12),
-                             "work")
+        self.no_account = self._no_account()
+        self.stack.add_named(page(spinner, self.work_title, self.work_text, self.again, self.no_account,
+                                  margin=12), "work")
 
         self.result_icon = Gtk.Image(halign=Gtk.Align.CENTER)
         self.result_icon.set_pixel_size(48)
@@ -428,6 +430,21 @@ class AwayDialog(Dialog):
         self.connect("close-request", self._closing)
         if again:
             self.start()
+
+    def _no_account(self):
+        """For those with none of the accounts that Tailscale takes: it has no
+        sign-up by e-mail. GitHub's needs only an address, of any provider, and
+        its network is that account's alone. With Google or Microsoft and an
+        address from elsewhere, Tailscale goes by the domain, so strangers with
+        the same e-mail provider could share a network (its bulletin TS-2025-004).
+        """
+        text = label(_("No Google, Microsoft, GitHub or Apple account? Create one at GitHub: any e-mail address "
+                       "will do, and GitHub sends a message there to confirm it. Then choose GitHub on "
+                       "Tailscale's login page."), "small", wrap=True, chars=40)
+        text.set_hexpand(True)
+        box = hbox(12, text, button(_("Create an account…"), lambda: self._open(tailscale.SIGN_UP)))
+        box.add_css_class("hint")
+        return box
 
     def _info_buttons(self, connected):
         self.clear_buttons()
@@ -463,6 +480,7 @@ class AwayDialog(Dialog):
         if not self.working:
             return
         self.again.set_visible(stage == "login")
+        self.no_account.set_visible(stage == "login" and not tailscale.approval_page(value))
         if stage == "admin":
             self.work_title.set_text(_("Installing and starting Tailscale…"))
             self.work_text.set_text(_("If a window asks for the administrator password, enter it. "
