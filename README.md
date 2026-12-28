@@ -103,7 +103,8 @@ missing packages* and installs it with your distribution's package manager
 1. Open **HomeMesh** and click **Turn on**. The computer asks for the
    administrator password once.
 2. Do the same on another computer on the same network. It appears under
-   *Nearby*.
+   *Nearby*. The window looks for other computers for five minutes after it
+   opens; **Search** starts that again, on either of the two.
 3. Click **Connect** and check that both screens show the same code; confirm
    on both.
 

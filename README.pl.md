@@ -101,7 +101,8 @@ pyta, albo `homemesh enable --install`.
 1. Otwórz **HomeMesh** i kliknij **Włącz**. Komputer raz zapyta o hasło
    administratora.
 2. Zrób to samo na drugim komputerze w tej samej sieci. Pojawi się w sekcji
-   *W pobliżu*.
+   *W pobliżu*. Okno szuka innych komputerów przez pięć minut od otwarcia;
+   **Szukaj** zaczyna szukanie od nowa, wystarczy na jednym z dwóch.
 3. Kliknij **Połącz**, sprawdź, czy oba ekrany pokazują ten sam kod, i
    potwierdź na obu.
 

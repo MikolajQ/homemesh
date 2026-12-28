@@ -21,7 +21,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 from . import (APP_ID, APP_NAME, __version__, breaks, desktop, invite, letters, message, netroute,  # noqa: E402
                pairing, paths, proto, remote, render, screen, share, state, sync, system, tailscale, terminal, vpn,
                watch)
-from .discovery import Discovery  # noqa: E402
+from .discovery import SEARCH, Discovery  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pairing import Session  # noqa: E402
 from .proto import PairingError  # noqa: E402
@@ -1502,12 +1502,18 @@ class MainWindow(Gtk.ApplicationWindow):
                                              "dim", "placeholder", wrap=True))
         self.nearby_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.nearby_list.add_css_class("boxed")
-        spinner = Gtk.Spinner(spinning=not demo)
-        searching = hbox(10, spinner, label(_("Looking for computers with HomeMesh open on this "
-                                              "network…"),
-                                            "dim", wrap=True))
-        searching.add_css_class("placeholder")
-        self.nearby_list.set_placeholder(searching)
+        self.search_spinner = Gtk.Spinner()
+        searching = hbox(10, self.search_spinner,
+                         label(_("Looking for computers with HomeMesh open on this network…"), "dim", wrap=True))
+        found_none = label(_("Found no other computers to pair with. Open HomeMesh on the other computer, too."),
+                           "dim", wrap=True)
+        found_none.set_hexpand(True)
+        self.search_stack = Gtk.Stack()
+        self.search_stack.add_css_class("placeholder")
+        self.search_stack.add_named(searching, "searching")
+        self.search_stack.add_named(hbox(12, found_none, button(_("Search"), self.search)), "over")
+        self.nearby_list.set_placeholder(self.search_stack)
+        self.show_search()
 
         self.invite_text = label("", "dim", "small", wrap=True)
         invite_texts = vbox(2, label(_("A computer somewhere else"), "heading"), self.invite_text)
@@ -1564,10 +1570,26 @@ class MainWindow(Gtk.ApplicationWindow):
             self.server = proto.PairServer(self.on_pair_request)
         except OSError as error:
             self.toast(_("Cannot accept pairing requests: {error}").format(error=error))
-        try:
-            self.discovery = Discovery(self._discovery_info, on_change=lambda: idle(self.refresh_nearby))
-        except OSError as error:
-            self.toast(_("Cannot look for computers on the network: {error}").format(error=error))
+        self.search()
+
+    def search(self):
+        """Look for computers nearby for a while; then only answer those that look."""
+        if self.discovery:
+            self.discovery.search(SEARCH)
+        else:
+            try:
+                self.discovery = Discovery(self._discovery_info, on_change=lambda: idle(self.refresh_nearby),
+                                           seconds=SEARCH, known=lambda: self.st["peers"])
+            except OSError as error:
+                self.toast(_("Cannot look for computers on the network: {error}").format(error=error))
+        self.show_search()
+
+    def show_search(self):
+        """Under "Nearby", while no computer is listed there. The spinner turns
+        only during the search: drawing it costs far more than the search."""
+        searching = bool(self.discovery and self.discovery.searching)
+        self.search_spinner.set_spinning(searching)
+        self.search_stack.set_visible_child_name("searching" if searching else "over")
 
     def _discovery_info(self):
         return {"id": self.st["id"], "name": hostname(), "user": username(),
@@ -1652,6 +1674,7 @@ class MainWindow(Gtk.ApplicationWindow):
         for entry in self.nearby:
             if entry["id"] not in self.st["peers"]:
                 self.nearby_list.append(NearbyRow(self, entry, self.is_ready))
+        self.show_search()
         self.update_hint()
 
     def update_this(self):
