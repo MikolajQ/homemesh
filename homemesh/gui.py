@@ -6,6 +6,7 @@ nearby that can be paired. Networking runs in threads and reports back
 through GLib.idle_add.
 """
 
+import math
 import os
 import sys
 import threading
@@ -16,7 +17,7 @@ import gi
 
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Graphene, Gsk, Gtk, Pango  # noqa: E402
 
 from . import (APP_ID, APP_NAME, __version__, breaks, desktop, invite, letters, message, netroute,  # noqa: E402
                pairing, paths, proto, remote, render, screen, share, state, sync, system, tailscale, terminal, vpn,
@@ -125,6 +126,67 @@ def idle(function, *args):
         function(*args)
         return False
     GLib.idle_add(call)
+
+
+class Spinner(Gtk.Widget):
+    """A circle of dots that turns while something goes on.
+
+    Gtk.Spinner stands still when animations are off in the system, and when it
+    starts again after a stop. Ten steps a second also cost far less than its sixty frames."""
+
+    DOTS = 10
+    STEP = 100      # ms
+
+    def __init__(self, spinning=False, **properties):
+        super().__init__(**properties)
+        self._spinning = spinning
+        self._step = 0
+        self._timer = None
+        self.connect("map", lambda *_args: self._update())
+        self.connect("unmap", lambda *_args: self._update(False))
+
+    def get_spinning(self):
+        return self._spinning
+
+    def set_spinning(self, spinning):
+        self._spinning = spinning
+        self._update()
+
+    def _update(self, mapped=None):
+        turning = self._spinning and (self.get_mapped() if mapped is None else mapped)
+        if turning and not self._timer:
+            self._timer = GLib.timeout_add(self.STEP, self._turn)
+        elif not turning and self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = None
+        self.queue_draw()
+
+    def _turn(self):
+        self._step = (self._step + 1) % self.DOTS
+        self.queue_draw()
+        return True
+
+    def do_measure(self, _orientation, _for_size):
+        return 16, 16, -1, -1
+
+    def do_snapshot(self, snapshot):
+        if not self._spinning:
+            return
+        width, height = self.get_width(), self.get_height()
+        size = min(width, height)
+        dot = size * 0.17
+        around = (size - dot) / 2
+        for index in range(self.DOTS):
+            angle = 2 * math.pi * index / self.DOTS
+            color = self.get_color()
+            color.alpha *= 1 - 0.9 * ((self._step - index) % self.DOTS) / self.DOTS
+            box = Graphene.Rect().init(width / 2 + around * math.sin(angle) - dot / 2,
+                                       height / 2 - around * math.cos(angle) - dot / 2, dot, dot)
+            circle = Gsk.RoundedRect()
+            circle.init_from_rect(box, dot / 2)
+            snapshot.push_rounded_clip(circle)
+            snapshot.append_color(color, box)
+            snapshot.pop()
 
 
 class Toast:
@@ -409,7 +471,7 @@ class AwayDialog(Dialog):
                       wrap=True),
                 uplink), "info")
 
-        spinner = Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER)
+        spinner = Spinner(spinning=True, halign=Gtk.Align.CENTER)
         spinner.set_size_request(32, 32)
         self.work_title = label("", "big", wrap=True, xalign=0.5)
         self.work_text = label("", wrap=True, xalign=0.5)
@@ -555,7 +617,7 @@ class InviteDialog(Dialog):
         self.need_text = label("", wrap=True)
         self.stack.add_named(page(self.need_title, self.need_text), "need")
 
-        spinner = Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER)
+        spinner = Spinner(spinning=True, halign=Gtk.Align.CENTER)
         spinner.set_size_request(32, 32)
         self.work_title = label("", "big", wrap=True, xalign=0.5)
         self.work_text = label("", wrap=True, xalign=0.5)
@@ -890,7 +952,7 @@ class PairDialog(Dialog):
         self.stack = page_stack()
         self.content(self.stack)
 
-        spinner = Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER)
+        spinner = Spinner(spinning=True, halign=Gtk.Align.CENTER)
         spinner.set_size_request(32, 32)
         self.wait_text = label(_("Connecting to {name}…").format(name=name), wrap=True, xalign=0.5)
         self.stack.add_named(page(spinner, self.wait_text, margin=12), "wait")
@@ -1122,7 +1184,7 @@ class ScreenWindow(Gtk.Window):
         self.status.set_margin_start(10)
         self.status.set_margin_top(4)
         self.status.set_margin_bottom(4)
-        spinner = Gtk.Spinner(spinning=True)
+        spinner = Spinner(spinning=True)
         waiting = vbox(12, spinner, label(_("Connecting to {name}…").format(name=state.shown(peer)), "dim",
                                           xalign=0.5), margin=24)
         waiting.set_valign(Gtk.Align.CENTER)
@@ -1502,7 +1564,7 @@ class MainWindow(Gtk.ApplicationWindow):
                                              "dim", "placeholder", wrap=True))
         self.nearby_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.nearby_list.add_css_class("boxed")
-        self.search_spinner = Gtk.Spinner()
+        self.search_spinner = Spinner()
         searching = hbox(10, self.search_spinner,
                          label(_("Looking for computers with HomeMesh open on this network…"), "dim", wrap=True))
         found_none = label(_("Found no other computers to pair with. Open HomeMesh on the other computer, too."),
@@ -2403,7 +2465,6 @@ def save_screenshot(widget, path):
     color = widget.get_color()
     background = Gdk.RGBA()
     background.parse("#242424" if (color.red + color.green + color.blue) / 3 > 0.5 else "#fafafa")
-    from gi.repository import Graphene
     snapshot.append_color(background, Graphene.Rect().init(0, 0, width, height))
     paintable.snapshot(snapshot, width, height)
     texture = widget.get_native().get_renderer().render_texture(snapshot.to_node(), None)
